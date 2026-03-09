@@ -1,0 +1,9 @@
+# Ensure shell scripts always use LF line endings in the repo
+*.sh text eol=lf
+gradlew text eol=lf
+
+# Treat binary files correctly
+*.jar binary
+*.class binary
+*.png binary
+*.jpg binary

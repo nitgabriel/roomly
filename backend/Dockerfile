@@ -2,7 +2,9 @@ FROM eclipse-temurin:21-jdk-alpine AS build
 WORKDIR /app
 COPY gradlew settings.gradle.kts build.gradle.kts ./
 COPY gradle gradle
-RUN chmod +x gradlew && ./gradlew dependencies --no-daemon -q
+# Fix CRLF line endings that Windows git may introduce in gradlew
+RUN sed -i 's/\r$//' gradlew && chmod +x gradlew
+RUN ./gradlew dependencies --no-daemon -q
 COPY src src
 RUN ./gradlew bootJar --no-daemon -q
 
