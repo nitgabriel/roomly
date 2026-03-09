@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createHousehold, joinHousehold, getMyHousehold } from '../api/households'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { createHousehold, joinHousehold, getMyHousehold, regenerateInviteCode } from '../api/households'
 import Layout from '../components/Layout'
 import { useAppToast } from '../App'
 
@@ -20,6 +20,15 @@ export default function Household() {
     queryKey: ['myHousehold'],
     queryFn: getMyHousehold,
     retry: false,
+  })
+
+  const regenMutation = useMutation({
+    mutationFn: () => regenerateInviteCode(current!.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['myHousehold'] })
+      toast('New invite code generated', 'success')
+    },
+    onError: () => toast('Failed to regenerate code', 'error'),
   })
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -86,7 +95,17 @@ export default function Household() {
                 {copied ? 'Copied!' : 'Copy code'}
               </button>
             </div>
-            <p className="text-xs text-ink-faint font-body mt-3">Share this code with your roommates so they can join.</p>
+            <div className="flex items-center justify-between mt-3">
+              <p className="text-xs text-ink-faint font-body">Share this code with your roommates so they can join.</p>
+              <button
+                onClick={() => regenMutation.mutate()}
+                disabled={regenMutation.isPending}
+                className="text-xs text-ink-faint hover:text-rose transition-colors font-body disabled:opacity-50 shrink-0 ml-3"
+                title="Generate a new code (invalidates the current one)"
+              >
+                {regenMutation.isPending ? 'Regenerating…' : '↻ New code'}
+              </button>
+            </div>
           </div>
         )}
 

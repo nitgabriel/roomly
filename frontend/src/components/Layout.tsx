@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { getMyHousehold } from '../api/households'
 
 const navItems = [
   { to: '/dashboard', label: 'Overview' },
@@ -20,6 +22,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
+
+  const { data: household } = useQuery({
+    queryKey: ['myHousehold'],
+    queryFn: getMyHousehold,
+    retry: false,
+    enabled: !!localStorage.getItem('token'),
+  })
 
   const logout = () => {
     localStorage.removeItem('token')
@@ -43,7 +52,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-bg-base flex flex-col">
       <header className="border-b border-bg-border bg-bg-surface/80 backdrop-blur-sm sticky top-0 z-40">
         <div className="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
-          <span className="font-display text-2xl text-ink">Roomly</span>
+          <div className="flex items-baseline gap-3">
+            <span className="font-display text-2xl text-ink">Roomly</span>
+            {household && (
+              <span className="text-sm text-ink-muted font-body hidden sm:block">
+                {household.name}
+              </span>
+            )}
+          </div>
 
           <nav className="flex items-center gap-1">
             {navItems.map(({ to, label }) => (

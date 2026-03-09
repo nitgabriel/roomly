@@ -35,6 +35,24 @@ public class HouseholdService {
                 .map(h -> new HouseholdResponse(h.id(), h.name(), h.inviteCode()));
     }
 
+    public Mono<HouseholdResponse> regenerateInviteCode(UUID householdId, UUID requesterId) {
+        // Only the OWNER can regenerate the invite code
+        return memberRepository.findByHouseholdIdAndUserId(householdId, requesterId)
+                .switchIfEmpty(Mono.error(new org.springframework.security.access.AccessDeniedException("Not a member")))
+                .flatMap(member -> {
+                    if (!"OWNER".equals(member.role())) {
+                        return Mono.error(new org.springframework.security.access.AccessDeniedException("Only the owner can regenerate the invite code"));
+                    }
+                    String newCode = UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+                    return householdRepository.findById(householdId)
+                            .flatMap(h -> {
+                                var updated = new Household(h.id(), h.name(), newCode, h.createdBy(), h.createdAt());
+                                return householdRepository.save(updated);
+                            })
+                            .map(h -> new HouseholdResponse(h.id(), h.name(), h.inviteCode()));
+                });
+    }
+
     public Mono<HouseholdResponse> join(String inviteCode, UUID userId) {
         return householdRepository.findByInviteCode(inviteCode)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Invalid invite code")))
