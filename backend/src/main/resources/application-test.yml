@@ -1,0 +1,10 @@
+spring:
+  r2dbc:
+    url: r2dbc:tc:postgresql:///roomly?TC_IMAGE_TAG=16-alpine
+    username: roomly
+    password: roomly
+  flyway:
+    url: jdbc:tc:postgresql:16-alpine:///roomly
+    user: roomly
+    password: roomly
+    locations: classpath:db/migration

@@ -1,0 +1,17 @@
+spring:
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5432/roomly
+    username: roomly
+    password: roomly
+  flyway:
+    url: jdbc:postgresql://localhost:5432/roomly
+    user: roomly
+    password: roomly
+    locations: classpath:db/migration
+
+jwt:
+  secret: "roomly-super-secret-key-at-least-256-bits-long-change-in-prod"
+  expiration-ms: 86400000
+
+server:
+  port: 8080
