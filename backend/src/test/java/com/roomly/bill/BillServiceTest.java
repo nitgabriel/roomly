@@ -1,0 +1,69 @@
+package com.roomly.bill;
+
+import com.roomly.bill.dto.CreateBillRequest;
+import com.roomly.household.HouseholdMember;
+import com.roomly.household.HouseholdMemberRepository;
+import com.roomly.sse.HouseholdEventBus;
+import com.roomly.user.User;
+import com.roomly.user.UserRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class BillServiceTest {
+
+    @Mock BillRepository billRepository;
+    @Mock BillSplitRepository splitRepository;
+    @Mock BillNoteRepository billNoteRepository;
+    @Mock HouseholdMemberRepository memberRepository;
+    @Mock UserRepository userRepository;
+    @Mock HouseholdEventBus eventBus;
+
+    @InjectMocks BillService billService;
+
+    @Test
+    void equalSplitDividesEvenly() {
+        UUID householdId = UUID.randomUUID();
+        UUID user1 = UUID.randomUUID();
+        UUID user2 = UUID.randomUUID();
+
+        var member1 = new HouseholdMember(UUID.randomUUID(), householdId, user1, "OWNER", null);
+        var member2 = new HouseholdMember(UUID.randomUUID(), householdId, user2, "MEMBER", null);
+
+        UUID billId = UUID.randomUUID();
+        var savedBill = new Bill(billId, householdId, "Rent", null, LocalDate.now().plusDays(5),
+                "ONCE", new BigDecimal("1000.00"), "EQUAL", user1, null);
+
+        when(memberRepository.findByHouseholdId(householdId)).thenReturn(Flux.just(member1, member2));
+        when(billRepository.save(any())).thenReturn(Mono.just(savedBill));
+
+        ArgumentCaptor<Iterable<BillSplit>> splitsCaptor = ArgumentCaptor.forClass(Iterable.class);
+        when(splitRepository.saveAll(splitsCaptor.capture())).thenAnswer(inv -> Flux.fromIterable(inv.getArgument(0)));
+
+        var req = new CreateBillRequest("Rent", null, LocalDate.now().plusDays(5),
+                "ONCE", new BigDecimal("1000.00"), "EQUAL", null);
+
+        StepVerifier.create(billService.createBill(householdId, user1, req))
+                .expectNextMatches(bill -> bill.id().equals(billId))
+                .verifyComplete();
+
+        var splits = (java.util.List<BillSplit>) splitsCaptor.getValue();
+        assertThat(splits).hasSize(2);
+        assertThat(splits).allMatch(s -> s.amountOwed().compareTo(new BigDecimal("500.00")) == 0);
+    }
+}
