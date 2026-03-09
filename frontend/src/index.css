@@ -28,10 +28,15 @@ body {
 ::-webkit-scrollbar-thumb { background: #2A2A38; border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: #3E3E52; }
 
-/* Gold amount glow animation */
+/* Keyframes */
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes skeletonShimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
 }
 
 @keyframes shimmer {
@@ -39,16 +44,27 @@ body {
   100% { background-position: 200% center; }
 }
 
-.animate-fade-up {
-  animation: fadeUp 0.4s ease forwards;
-}
-
+/* Entrance animations */
+.animate-fade-up { animation: fadeUp 0.4s ease forwards; }
 .animate-fade-up-delay-1 { animation: fadeUp 0.4s ease 0.05s both; }
 .animate-fade-up-delay-2 { animation: fadeUp 0.4s ease 0.1s both; }
 .animate-fade-up-delay-3 { animation: fadeUp 0.4s ease 0.15s both; }
 .animate-fade-up-delay-4 { animation: fadeUp 0.4s ease 0.2s both; }
 .animate-fade-up-delay-5 { animation: fadeUp 0.4s ease 0.25s both; }
 
+/* Skeleton loader */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    #1E1E2A 25%,
+    #2A2A38 50%,
+    #1E1E2A 75%
+  );
+  background-size: 400px 100%;
+  animation: skeletonShimmer 1.4s ease infinite;
+}
+
+/* Gold shimmer text */
 .gold-shimmer {
   background: linear-gradient(90deg, #E4B84A 0%, #F0CC6E 50%, #E4B84A 100%);
   background-size: 200% auto;
@@ -65,13 +81,43 @@ body {
   }
 
   .input-style {
-    @apply w-full bg-bg-elevated border border-bg-border rounded-lg px-4 py-3 text-ink font-body placeholder-ink-faint focus:border-gold transition-colors;
+    @apply w-full bg-bg-elevated border border-bg-border rounded-lg px-4 py-3 text-ink font-body placeholder-ink-faint focus:border-gold transition-all duration-150;
+  }
+
+  /* Custom select with arrow */
+  .select-style {
+    @apply w-full bg-bg-elevated border border-bg-border rounded-lg px-4 py-3 text-ink font-body focus:border-gold transition-all duration-150 appearance-none cursor-pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%237A7A92' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 36px;
+  }
+
+  /* Gold primary button */
+  .btn-gold {
+    @apply bg-gold hover:bg-gold-glow text-bg-base font-body font-semibold rounded-lg transition-all duration-150 active:scale-[0.97] shadow-gold-sm hover:shadow-gold disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
+  }
+
+  /* Form slide animation wrapper */
+  .form-slide {
+    overflow: hidden;
+    transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                opacity 0.25s ease;
+  }
+
+  .form-slide-open {
+    max-height: 1000px;
+    opacity: 1;
+  }
+
+  .form-slide-closed {
+    max-height: 0;
+    opacity: 0;
   }
 }
 
-/* Input reset */
-input, textarea {
-  background: transparent;
+/* Input/textarea reset */
+input, textarea, select {
   outline: none;
 }
 

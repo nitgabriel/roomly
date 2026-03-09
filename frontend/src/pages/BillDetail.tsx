@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getBills, markSplitPaid, markAllPaid, getBillNotes, addNote, type BillSplit } from '../api/bills'
 import ConfirmModal from '../components/ConfirmModal'
 import Layout from '../components/Layout'
+import { useAppToast } from '../App'
 
 const householdId = localStorage.getItem('householdId') ?? ''
 
@@ -11,9 +12,22 @@ function formatCurrency(amount: number) {
   return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(amount)
 }
 
+function relativeTime(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime()
+  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+  const minutes = Math.round(diff / 60000)
+  const hours = Math.round(diff / 3600000)
+  const days = Math.round(diff / 86400000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return rtf.format(-minutes, 'minute')
+  if (hours < 24) return rtf.format(-hours, 'hour')
+  return rtf.format(-days, 'day')
+}
+
 export default function BillDetail() {
   const { id: billId } = useParams<{ id: string }>()
   const queryClient = useQueryClient()
+  const { toast } = useAppToast()
   const [showConfirm, setShowConfirm] = useState(false)
   const [noteContent, setNoteContent] = useState('')
 
@@ -37,15 +51,18 @@ export default function BillDetail() {
 
   const payMutation = useMutation({
     mutationFn: (splitId: string) => markSplitPaid(householdId, billId!, splitId),
-    onSuccess: invalidate,
+    onSuccess: () => { invalidate(); toast('Split marked as paid', 'success') },
+    onError: () => toast('Failed to mark as paid', 'error'),
   })
   const payAllMutation = useMutation({
     mutationFn: () => markAllPaid(householdId, billId!),
-    onSuccess: invalidate,
+    onSuccess: () => { invalidate(); toast('All splits marked as paid', 'success') },
+    onError: () => toast('Failed to mark all as paid', 'error'),
   })
   const noteMutation = useMutation({
     mutationFn: () => addNote(householdId, billId!, noteContent),
-    onSuccess: () => { invalidate(); setNoteContent('') },
+    onSuccess: () => { invalidate(); setNoteContent(''); toast('Note posted', 'info') },
+    onError: () => toast('Failed to post note', 'error'),
   })
 
   if (!bill) {
@@ -73,7 +90,6 @@ export default function BillDetail() {
       )}
 
       <div className="space-y-6 max-w-2xl">
-        {/* Back */}
         <Link to="/bills" className="text-sm text-ink-muted hover:text-gold transition-colors font-body animate-fade-up inline-block">
           ← Back to bills
         </Link>
@@ -93,17 +109,19 @@ export default function BillDetail() {
           </div>
         </div>
 
-        {/* Progress */}
+        {/* Progress bar */}
         {splits.length > 0 && (
           <div className="animate-fade-up-delay-2">
             <div className="h-1.5 bg-bg-elevated rounded-full overflow-hidden">
               <div
+                key={paidCount} // re-trigger transition on change
                 className={`h-full rounded-full transition-all duration-700 ${allPaid ? 'bg-jade' : 'bg-gold'}`}
                 style={{ width: `${(paidCount / splits.length) * 100}%` }}
               />
             </div>
             <p className="text-xs text-ink-muted font-body mt-1.5">
               {paidCount}/{splits.length} splits paid
+              {allPaid && <span className="text-jade ml-2">✓ fully settled</span>}
             </p>
           </div>
         )}
@@ -112,11 +130,9 @@ export default function BillDetail() {
         <div className="bg-bg-surface border border-bg-border rounded-2xl overflow-hidden animate-fade-up-delay-3">
           <div className="flex items-center justify-between px-5 py-4 border-b border-bg-border">
             <h2 className="font-body font-semibold text-ink">Splits</h2>
-            {!allPaid && (
-              <button
-                onClick={() => setShowConfirm(true)}
-                className="text-xs font-body text-ink-muted hover:text-gold transition-colors"
-              >
+            {!allPaid && splits.length > 0 && (
+              <button onClick={() => setShowConfirm(true)}
+                className="text-xs font-body text-ink-muted hover:text-gold transition-colors">
                 Mark all paid
               </button>
             )}
@@ -126,24 +142,27 @@ export default function BillDetail() {
             <p className="text-ink-muted font-body text-sm p-5">No splits available.</p>
           ) : (
             splits.map((split: BillSplit) => (
-              <div key={split.id} className="flex items-center justify-between px-5 py-3.5 border-b border-bg-border last:border-0">
+              <div key={split.id}
+                className={`flex items-center justify-between px-5 py-3.5 border-b border-bg-border last:border-0 transition-opacity duration-300 ${split.paidAt ? 'opacity-60' : ''}`}>
                 <div>
                   <p className="text-xs text-ink-muted font-mono">{split.userId.slice(0, 8)}…</p>
                   {split.paidAt && (
-                    <p className="text-xs text-ink-faint font-body mt-0.5">
-                      Paid {new Date(split.paidAt).toLocaleDateString()}
+                    <p className="text-xs text-jade font-body mt-0.5">
+                      Paid {relativeTime(split.paidAt)}
                     </p>
                   )}
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="font-mono font-semibold text-ink">R$ {formatCurrency(Number(split.amountOwed))}</span>
+                  <span className={`font-mono font-semibold text-ink transition-all duration-300 ${split.paidAt ? 'line-through text-ink-muted' : ''}`}>
+                    R$ {formatCurrency(Number(split.amountOwed))}
+                  </span>
                   {split.paidAt ? (
                     <span className="text-xs bg-jade/10 text-jade border border-jade/20 px-2.5 py-1 rounded-full font-body">Paid</span>
                   ) : (
                     <button
                       onClick={() => payMutation.mutate(split.id)}
                       disabled={payMutation.isPending}
-                      className="text-xs bg-bg-elevated hover:bg-gold/10 hover:text-gold hover:border-gold/40 border border-bg-border text-ink-muted px-3 py-1.5 rounded-lg transition-all font-body disabled:opacity-50"
+                      className="text-xs bg-bg-elevated hover:bg-gold/10 hover:text-gold hover:border-gold/40 border border-bg-border text-ink-muted px-3 py-1.5 rounded-lg transition-all font-body active:scale-[0.97] disabled:opacity-50"
                     >
                       Mark paid
                     </button>
@@ -165,10 +184,10 @@ export default function BillDetail() {
               <p className="text-ink-muted font-body text-sm px-5 py-4">No notes yet.</p>
             ) : (
               notes.map(note => (
-                <div key={note.id} className="px-5 py-3.5">
+                <div key={note.id} className="px-5 py-3.5 animate-fade-up">
                   <p className="text-ink font-body text-sm">{note.content}</p>
-                  <p className="text-ink-faint text-xs font-body mt-1">
-                    {new Date(note.createdAt).toLocaleString()}
+                  <p className="text-ink-faint text-xs font-body mt-1" title={new Date(note.createdAt).toLocaleString()}>
+                    {relativeTime(note.createdAt)}
                   </p>
                 </div>
               ))
@@ -181,12 +200,12 @@ export default function BillDetail() {
               onChange={e => setNoteContent(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && noteContent.trim()) noteMutation.mutate() }}
               placeholder="Add a note… (Enter to post)"
-              className="flex-1 bg-bg-elevated border border-bg-border rounded-lg px-4 py-2.5 text-sm text-ink font-body placeholder-ink-faint focus:border-gold transition-colors"
+              className="flex-1 bg-bg-elevated border border-bg-border rounded-lg px-4 py-2.5 text-sm text-ink font-body placeholder-ink-faint focus:border-gold transition-all duration-150"
             />
             <button
               onClick={() => noteMutation.mutate()}
               disabled={!noteContent.trim() || noteMutation.isPending}
-              className="bg-gold hover:bg-gold-glow text-bg-base px-4 py-2.5 rounded-lg text-sm font-body font-semibold transition-all disabled:opacity-40 shadow-gold-sm"
+              className="btn-gold px-4 py-2.5 text-sm"
             >
               Post
             </button>

@@ -2,13 +2,16 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getBills, createBill } from '../api/bills'
 import BillCard from '../components/BillCard'
+import { BillCardSkeleton } from '../components/Skeleton'
 import SplitModeSelector from '../components/SplitModeSelector'
 import Layout from '../components/Layout'
+import { useAppToast } from '../App'
 
 const householdId = localStorage.getItem('householdId') ?? ''
 
 export default function Bills() {
   const queryClient = useQueryClient()
+  const { toast } = useAppToast()
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({
     title: '',
@@ -29,12 +32,15 @@ export default function Bills() {
     mutationFn: () => createBill(householdId, {
       ...form,
       totalAmount: parseFloat(form.totalAmount),
+      description: form.description || undefined,
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bills', householdId] })
       setShowForm(false)
       setForm({ title: '', description: '', dueDate: '', recurrence: 'ONCE', totalAmount: '', splitMode: 'EQUAL' })
+      toast('Bill created successfully', 'success')
     },
+    onError: () => toast('Failed to create bill', 'error'),
   })
 
   const set = (field: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -48,39 +54,53 @@ export default function Bills() {
           {householdId && (
             <button
               onClick={() => setShowForm(v => !v)}
-              className="bg-gold hover:bg-gold-glow text-bg-base font-body font-semibold px-4 py-2 rounded-lg text-sm transition-all shadow-gold-sm hover:shadow-gold"
+              className={`text-sm font-body font-semibold px-4 py-2 rounded-lg transition-all active:scale-[0.97] ${
+                showForm
+                  ? 'text-ink-muted border border-bg-border hover:border-ink-faint'
+                  : 'btn-gold'
+              }`}
             >
               {showForm ? 'Cancel' : '+ New bill'}
             </button>
           )}
         </div>
 
-        {/* New bill form */}
-        {showForm && (
+        {/* New bill form with slide animation */}
+        <div className={`form-slide ${showForm ? 'form-slide-open' : 'form-slide-closed'}`}>
           <form
             onSubmit={e => { e.preventDefault(); mutation.mutate() }}
-            className="bg-bg-surface border border-bg-border rounded-2xl p-6 space-y-5 animate-fade-up shadow-surface"
+            className="bg-bg-surface border border-bg-border rounded-2xl p-6 space-y-5 shadow-surface mb-1"
           >
             <h2 className="font-body font-semibold text-ink">Create a bill</h2>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
                 <label className="label-style">Title</label>
-                <input value={form.title} onChange={set('title')} required placeholder="Rent, internet, water…"
-                  className="input-style" />
+                <input value={form.title} onChange={set('title')} required
+                  placeholder="Rent, internet, water…" className="input-style" />
               </div>
+
+              <div className="col-span-2">
+                <label className="label-style">Description <span className="text-ink-faint normal-case">(optional)</span></label>
+                <textarea value={form.description} onChange={set('description')} rows={2}
+                  placeholder="Add any details…"
+                  className="input-style resize-none" />
+              </div>
+
               <div>
                 <label className="label-style">Due date</label>
                 <input type="date" value={form.dueDate} onChange={set('dueDate')} required className="input-style" />
               </div>
+
               <div>
                 <label className="label-style">Amount (R$)</label>
-                <input type="number" step="0.01" min="0.01" value={form.totalAmount} onChange={set('totalAmount')} required
-                  placeholder="0.00" className="input-style font-mono" />
+                <input type="number" step="0.01" min="0.01" value={form.totalAmount} onChange={set('totalAmount')}
+                  required placeholder="0.00" className="input-style font-mono" />
               </div>
+
               <div>
                 <label className="label-style">Recurrence</label>
-                <select value={form.recurrence} onChange={set('recurrence')} className="input-style">
+                <select value={form.recurrence} onChange={set('recurrence')} className="select-style">
                   <option value="ONCE">Once</option>
                   <option value="MONTHLY">Monthly</option>
                   <option value="WEEKLY">Weekly</option>
@@ -94,15 +114,17 @@ export default function Bills() {
             </div>
 
             <button type="submit" disabled={mutation.isPending}
-              className="w-full bg-gold hover:bg-gold-glow text-bg-base font-body font-semibold py-3 rounded-lg transition-all shadow-gold-sm hover:shadow-gold disabled:opacity-50">
+              className="w-full btn-gold py-3">
               {mutation.isPending ? 'Creating…' : 'Create bill'}
             </button>
           </form>
-        )}
+        </div>
 
         {isLoading ? (
-          <div className="flex justify-center py-12">
-            <div className="w-6 h-6 border-2 border-gold border-t-transparent rounded-full animate-spin" />
+          <div className="space-y-3">
+            <BillCardSkeleton />
+            <BillCardSkeleton />
+            <BillCardSkeleton />
           </div>
         ) : bills.length === 0 ? (
           <div className="bg-bg-surface border border-bg-border rounded-xl p-12 text-center animate-fade-up-delay-1">

@@ -6,12 +6,18 @@ const navItems = [
   { to: '/household', label: 'Household' },
 ]
 
+function getUserInitial() {
+  const name = localStorage.getItem('userName')
+  return name ? name[0].toUpperCase() : 'U'
+}
+
 export default function Layout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate()
 
   const logout = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('householdId')
+    localStorage.removeItem('userName')
     navigate('/login')
   }
 
@@ -20,27 +26,36 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <header className="border-b border-bg-border bg-bg-surface/80 backdrop-blur-sm sticky top-0 z-40">
         <div className="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
           <span className="font-display text-2xl text-ink">Roomly</span>
+
           <nav className="flex items-center gap-1">
             {navItems.map(({ to, label }) => (
               <NavLink
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `px-3 py-1.5 rounded-lg text-sm font-body transition-colors ${
-                    isActive
-                      ? 'bg-bg-elevated text-ink'
-                      : 'text-ink-muted hover:text-ink'
+                  `relative px-3 py-1.5 rounded-lg text-sm font-body transition-colors ${
+                    isActive ? 'text-ink' : 'text-ink-muted hover:text-ink'
                   }`
                 }
               >
-                {label}
+                {({ isActive }) => (
+                  <>
+                    {label}
+                    {isActive && (
+                      <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 bg-gold rounded-full" />
+                    )}
+                  </>
+                )}
               </NavLink>
             ))}
+
+            {/* User avatar + sign out */}
             <button
               onClick={logout}
-              className="ml-3 px-3 py-1.5 text-sm font-body text-ink-muted hover:text-rose transition-colors"
+              title="Sign out"
+              className="ml-3 w-8 h-8 rounded-full bg-bg-elevated border border-bg-border text-ink-muted hover:border-rose/40 hover:text-rose transition-all flex items-center justify-center text-sm font-body font-medium"
             >
-              Sign out
+              {getUserInitial()}
             </button>
           </nav>
         </div>
