@@ -72,93 +72,122 @@ export default function Household() {
 
   return (
     <Layout>
-      <div className="max-w-lg space-y-6">
+      <div className="space-y-6">
         <h1 className="font-display text-3xl text-ink animate-fade-up">Household</h1>
 
-        {/* Current household card */}
-        {!loadingCurrent && current && (
-          <div className="bg-bg-surface border border-gold/20 rounded-2xl p-6 animate-fade-up shadow-gold">
-            <p className="text-xs text-ink-muted font-body uppercase tracking-widest mb-3">Your household</p>
-            <p className="font-display text-2xl text-ink mb-4">{current.name}</p>
-            <div className="flex items-center gap-3">
-              <div className="flex-1 bg-bg-elevated border border-bg-border rounded-lg px-4 py-3 text-center">
-                <p className="font-mono text-2xl font-semibold tracking-[0.2em] text-gold">{current.inviteCode}</p>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+
+          {/* LEFT — Create + Join */}
+          <div className="space-y-4 animate-fade-up-delay-1">
+
+            {/* Create */}
+            <div className="bg-bg-surface border border-bg-border rounded-2xl p-6 space-y-4 shadow-surface">
+              <div>
+                <h2 className="font-body font-semibold text-ink">Create a household</h2>
+                <p className="text-ink-muted text-sm font-body mt-1">
+                  Start fresh and invite your roommates with a code.
+                </p>
               </div>
-              <button
-                onClick={() => copyCode(current.inviteCode)}
-                className={`px-4 py-3 rounded-lg border text-sm font-body transition-all active:scale-[0.97] ${
-                  copied
-                    ? 'border-jade/40 bg-jade/10 text-jade'
-                    : 'border-bg-border text-ink-muted hover:border-gold/40 hover:text-gold'
-                }`}
-              >
-                {copied ? 'Copied!' : 'Copy code'}
-              </button>
+              <form onSubmit={handleCreate} className="space-y-3">
+                <input
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  required
+                  placeholder="Apartment 4B, Casa dos Devs…"
+                  className="input-style"
+                />
+                <button type="submit" disabled={createLoading} className="w-full btn-gold py-2.5">
+                  {createLoading ? 'Creating…' : 'Create household'}
+                </button>
+              </form>
             </div>
-            <div className="flex items-center justify-between mt-3">
-              <p className="text-xs text-ink-faint font-body">Share this code with your roommates so they can join.</p>
-              <button
-                onClick={() => regenMutation.mutate()}
-                disabled={regenMutation.isPending}
-                className="text-xs text-ink-faint hover:text-rose transition-colors font-body disabled:opacity-50 shrink-0 ml-3"
-                title="Generate a new code (invalidates the current one)"
-              >
-                {regenMutation.isPending ? 'Regenerating…' : '↻ New code'}
-              </button>
+
+            {/* Join */}
+            <div className="bg-bg-surface border border-bg-border rounded-2xl p-6 space-y-4 shadow-surface">
+              <div>
+                <h2 className="font-body font-semibold text-ink">Join a household</h2>
+                <p className="text-ink-muted text-sm font-body mt-1">
+                  Enter the invite code from your roommate.
+                </p>
+              </div>
+              <form onSubmit={handleJoin} className="space-y-3">
+                <input
+                  value={inviteCode}
+                  onChange={e => setInviteCode(e.target.value)}
+                  required
+                  placeholder="XXXXXXXX"
+                  className="input-style font-mono text-center text-lg tracking-[0.15em] uppercase"
+                  maxLength={8}
+                />
+                {joinError && (
+                  <p className="text-rose text-sm font-body bg-rose/10 border border-rose/20 rounded-lg px-4 py-2">{joinError}</p>
+                )}
+                <button type="submit" disabled={joinLoading}
+                  className="w-full bg-bg-elevated hover:bg-bg-border border border-bg-border text-ink font-body font-medium py-2.5 rounded-lg transition-all active:scale-[0.97] disabled:opacity-50">
+                  {joinLoading ? 'Joining…' : 'Join household'}
+                </button>
+              </form>
             </div>
           </div>
-        )}
 
-        {/* Create */}
-        <div className="bg-bg-surface border border-bg-border rounded-2xl p-6 space-y-4 animate-fade-up-delay-1 shadow-surface">
-          <h2 className="font-body font-semibold text-ink">
-            {current ? 'Create a new household' : 'Create a household'}
-          </h2>
-          <p className="text-ink-muted text-sm font-body">
-            {current
-              ? 'This will replace your current household membership.'
-              : "Start fresh. You'll get an invite code to share with roommates."}
-          </p>
+          {/* RIGHT — Current household */}
+          <div className="animate-fade-up-delay-2">
+            {loadingCurrent ? (
+              <div className="bg-bg-surface border border-bg-border rounded-2xl p-6 space-y-3">
+                <div className="h-4 w-24 rounded skeleton" />
+                <div className="h-7 w-40 rounded skeleton" />
+                <div className="h-14 w-full rounded skeleton mt-2" />
+              </div>
+            ) : current ? (
+              <div className="bg-bg-surface border border-gold/20 rounded-2xl p-6 space-y-5 shadow-gold sticky top-24">
+                <div>
+                  <p className="text-xs text-ink-muted font-body uppercase tracking-widest mb-1">Your household</p>
+                  <p className="font-display text-2xl text-ink">{current.name}</p>
+                </div>
 
-          <form onSubmit={handleCreate} className="space-y-3">
-            <input
-              value={name}
-              onChange={e => setName(e.target.value)}
-              required
-              placeholder="Apartment 4B, Casa dos Devs…"
-              className="input-style"
-            />
-            <button type="submit" disabled={createLoading} className="w-full btn-gold py-3">
-              {createLoading ? 'Creating…' : 'Create household'}
-            </button>
-          </form>
+                {/* Invite code block */}
+                <div className="space-y-2">
+                  <p className="text-xs text-ink-muted font-body uppercase tracking-widest">Invite code</p>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 bg-bg-elevated border border-bg-border rounded-xl px-4 py-3 text-center">
+                      <p className="font-mono text-2xl font-semibold tracking-[0.2em] text-gold">
+                        {current.inviteCode}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => copyCode(current.inviteCode)}
+                      className={`px-4 py-3 rounded-xl border text-sm font-body transition-all active:scale-[0.97] shrink-0 ${
+                        copied
+                          ? 'border-jade/40 bg-jade/10 text-jade'
+                          : 'border-bg-border text-ink-muted hover:border-gold/40 hover:text-gold'
+                      }`}
+                    >
+                      {copied ? '✓' : 'Copy'}
+                    </button>
+                  </div>
+                  <p className="text-xs text-ink-faint font-body">
+                    Share this code so roommates can join.
+                  </p>
+                </div>
+
+                {/* Regenerate */}
+                <button
+                  onClick={() => regenMutation.mutate()}
+                  disabled={regenMutation.isPending}
+                  className="w-full text-sm font-body text-ink-faint hover:text-rose border border-bg-border hover:border-rose/30 rounded-xl py-2.5 transition-all disabled:opacity-50"
+                >
+                  {regenMutation.isPending ? 'Regenerating…' : '↻ Generate new code'}
+                </button>
+              </div>
+            ) : (
+              <div className="bg-bg-surface border border-bg-border rounded-2xl p-6 text-center space-y-2 opacity-50">
+                <p className="font-body text-ink-muted text-sm">No household yet</p>
+                <p className="font-body text-ink-faint text-xs">Create or join one to get started.</p>
+              </div>
+            )}
+          </div>
+
         </div>
-
-        {/* Join */}
-        {!current && (
-          <div className="bg-bg-surface border border-bg-border rounded-2xl p-6 space-y-4 animate-fade-up-delay-2 shadow-surface">
-            <h2 className="font-body font-semibold text-ink">Join a household</h2>
-            <p className="text-ink-muted text-sm font-body">Enter the invite code your roommate shared with you.</p>
-
-            <form onSubmit={handleJoin} className="space-y-3">
-              <input
-                value={inviteCode}
-                onChange={e => setInviteCode(e.target.value)}
-                required
-                placeholder="XXXXXXXX"
-                className="input-style font-mono text-center text-lg tracking-[0.15em] uppercase"
-                maxLength={8}
-              />
-              {joinError && (
-                <p className="text-rose text-sm font-body bg-rose/10 border border-rose/20 rounded-lg px-4 py-2">{joinError}</p>
-              )}
-              <button type="submit" disabled={joinLoading}
-                className="w-full bg-bg-elevated hover:bg-bg-border border border-bg-border text-ink font-body font-medium py-3 rounded-lg transition-all active:scale-[0.97] disabled:opacity-50">
-                {joinLoading ? 'Joining…' : 'Join household'}
-              </button>
-            </form>
-          </div>
-        )}
       </div>
     </Layout>
   )

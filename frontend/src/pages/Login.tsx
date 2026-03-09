@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { login } from '../api/auth'
 import { getMyHousehold } from '../api/households'
+import { getMe } from '../api/user'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -17,7 +18,13 @@ export default function Login() {
     try {
       const { token } = await login({ email, password })
       localStorage.setItem('token', token)
-      localStorage.setItem('userName', email.split('@')[0])
+      // Fetch real name from backend
+      try {
+        const me = await getMe()
+        localStorage.setItem('userName', me.name)
+      } catch {
+        localStorage.setItem('userName', email.split('@')[0])
+      }
       // Restore householdId from backend
       try {
         const household = await getMyHousehold()
