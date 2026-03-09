@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useNavigate, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { getMyHousehold } from '../api/households'
+import { getHousehold } from '../api/households'
 
 const navItems = [
   { to: '/dashboard', label: 'Overview' },
@@ -23,11 +23,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
+  const householdId = localStorage.getItem('householdId')
   const { data: household } = useQuery({
-    queryKey: ['myHousehold'],
-    queryFn: getMyHousehold,
+    queryKey: ['household', householdId],
+    queryFn: () => getHousehold(householdId!),
     retry: false,
-    enabled: !!localStorage.getItem('token'),
+    enabled: !!householdId,
   })
 
   const logout = () => {

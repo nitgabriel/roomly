@@ -15,5 +15,8 @@ export const joinHousehold = (inviteCode: string) =>
 export const getMyHousehold = () =>
   client.get<HouseholdResponse>('/households/mine').then(r => r.data)
 
+export const getHousehold = (householdId: string) =>
+  client.get<HouseholdResponse>(`/households/${householdId}`).then(r => r.data)
+
 export const regenerateInviteCode = (householdId: string) =>
   client.post<HouseholdResponse>(`/households/${householdId}/regenerate-code`).then(r => r.data)

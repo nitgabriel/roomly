@@ -29,6 +29,13 @@ public class HouseholdService {
                 .map(h -> new HouseholdResponse(h.id(), h.name(), h.inviteCode()));
     }
 
+    public Mono<HouseholdResponse> getById(UUID householdId, UUID requesterId) {
+        return memberRepository.findByHouseholdIdAndUserId(householdId, requesterId)
+                .switchIfEmpty(Mono.error(new org.springframework.security.access.AccessDeniedException("Not a member")))
+                .flatMap(m -> householdRepository.findById(householdId))
+                .map(h -> new HouseholdResponse(h.id(), h.name(), h.inviteCode()));
+    }
+
     public Mono<HouseholdResponse> getByUserId(UUID userId) {
         return memberRepository.findByUserId(userId)
                 .flatMap(member -> householdRepository.findById(member.householdId()))

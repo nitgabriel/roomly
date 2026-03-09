@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { createHousehold, joinHousehold, getMyHousehold, regenerateInviteCode } from '../api/households'
+import { createHousehold, joinHousehold, getHousehold, regenerateInviteCode } from '../api/households'
 import Layout from '../components/Layout'
 import { useAppToast } from '../App'
 
@@ -15,16 +15,20 @@ export default function Household() {
   const [joinLoading, setJoinLoading] = useState(false)
   const [joinError, setJoinError] = useState('')
   const [copied, setCopied] = useState(false)
+  // Reactive: query key tracks localStorage householdId so it updates instantly after create/join
+  const [activeId, setActiveId] = useState<string | null>(localStorage.getItem('householdId'))
 
   const { data: current, isLoading: loadingCurrent } = useQuery({
-    queryKey: ['myHousehold'],
-    queryFn: getMyHousehold,
+    queryKey: ['household', activeId],
+    queryFn: () => getHousehold(activeId!),
+    enabled: !!activeId,
     retry: false,
   })
 
   const regenMutation = useMutation({
     mutationFn: () => regenerateInviteCode(current!.id),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['household', activeId] })
       queryClient.invalidateQueries({ queryKey: ['myHousehold'] })
       toast('New invite code generated', 'success')
     },
@@ -37,6 +41,7 @@ export default function Household() {
     try {
       const data = await createHousehold(name)
       localStorage.setItem('householdId', data.id)
+      setActiveId(data.id)  // triggers query key change → instant refetch
       queryClient.invalidateQueries({ queryKey: ['myHousehold'] })
       setName('')
       toast('Household created!', 'success')
@@ -54,6 +59,7 @@ export default function Household() {
     try {
       const data = await joinHousehold(inviteCode.trim().toUpperCase())
       localStorage.setItem('householdId', data.id)
+      setActiveId(data.id)  // triggers query key change → instant refetch
       queryClient.invalidateQueries({ queryKey: ['myHousehold'] })
       toast(`Joined "${data.name}"!`, 'success')
       navigate('/dashboard')

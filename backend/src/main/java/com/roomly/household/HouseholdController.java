@@ -31,6 +31,11 @@ public class HouseholdController {
         return householdService.getByUserId(UUID.fromString(auth.getName()));
     }
 
+    @GetMapping("/{householdId}")
+    public Mono<HouseholdResponse> getById(@PathVariable UUID householdId, Authentication auth) {
+        return householdService.getById(householdId, UUID.fromString(auth.getName()));
+    }
+
     @PostMapping("/{householdId}/regenerate-code")
     public Mono<HouseholdResponse> regenerateCode(@PathVariable UUID householdId, Authentication auth) {
         return householdService.regenerateInviteCode(householdId, UUID.fromString(auth.getName()));
