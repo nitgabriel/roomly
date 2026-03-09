@@ -46,3 +46,11 @@ export const getBillNotes = (householdId: string, billId: string) =>
 
 export const addNote = (householdId: string, billId: string, content: string) =>
   client.post<BillNote>(`/households/${householdId}/bills/${billId}/notes`, { content }).then(r => r.data)
+
+export const updateBill = (householdId: string, billId: string, data: {
+  title?: string
+  description?: string
+  dueDate?: string
+  totalAmount?: number
+}) =>
+  client.patch<Bill>(`/households/${householdId}/bills/${billId}`, data).then(r => r.data)

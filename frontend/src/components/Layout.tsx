@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 
 const navItems = [
@@ -11,8 +12,14 @@ function getUserInitial() {
   return name ? name[0].toUpperCase() : 'U'
 }
 
+function getUserName() {
+  return localStorage.getItem('userName') ?? 'User'
+}
+
 export default function Layout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
 
   const logout = () => {
     localStorage.removeItem('token')
@@ -20,6 +27,17 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('userName')
     navigate('/login')
   }
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [])
 
   return (
     <div className="min-h-screen bg-bg-base flex flex-col">
@@ -49,14 +67,30 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </NavLink>
             ))}
 
-            {/* User avatar + sign out */}
-            <button
-              onClick={logout}
-              title="Sign out"
-              className="ml-3 w-8 h-8 rounded-full bg-bg-elevated border border-bg-border text-ink-muted hover:border-rose/40 hover:text-rose transition-all flex items-center justify-center text-sm font-body font-medium"
-            >
-              {getUserInitial()}
-            </button>
+            {/* Avatar with dropdown */}
+            <div ref={dropdownRef} className="relative ml-3">
+              <button
+                onClick={() => setOpen(v => !v)}
+                className="w-8 h-8 rounded-full bg-bg-elevated border border-bg-border text-ink-muted hover:border-gold/40 hover:text-ink transition-all flex items-center justify-center text-sm font-body font-medium"
+              >
+                {getUserInitial()}
+              </button>
+
+              {open && (
+                <div className="absolute right-0 top-10 w-44 bg-bg-surface border border-bg-border rounded-xl shadow-surface py-1 animate-fade-up z-50">
+                  <div className="px-4 py-2.5 border-b border-bg-border">
+                    <p className="text-xs text-ink-muted font-body">Signed in as</p>
+                    <p className="text-sm text-ink font-body font-medium truncate">{getUserName()}</p>
+                  </div>
+                  <button
+                    onClick={logout}
+                    className="w-full text-left px-4 py-2.5 text-sm font-body text-rose/80 hover:text-rose hover:bg-rose/5 transition-colors"
+                  >
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </div>
           </nav>
         </div>
       </header>

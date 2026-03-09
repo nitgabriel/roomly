@@ -2,6 +2,7 @@ package com.roomly.bill;
 
 import com.roomly.bill.dto.AddNoteRequest;
 import com.roomly.bill.dto.CreateBillRequest;
+import com.roomly.bill.dto.UpdateBillRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -33,6 +34,23 @@ public class BillController {
                               @Valid @RequestBody CreateBillRequest req,
                               Authentication auth) {
         return billService.createBill(householdId, UUID.fromString(auth.getName()), req);
+    }
+
+    // B1: get splits for a specific bill
+    @GetMapping("/{billId}/splits")
+    public Flux<BillSplit> getSplits(@PathVariable UUID householdId,
+                                      @PathVariable UUID billId,
+                                      Authentication auth) {
+        return billService.getSplits(billId, householdId, UUID.fromString(auth.getName()));
+    }
+
+    // B3: partial update of bill fields
+    @PatchMapping("/{billId}")
+    public Mono<Bill> update(@PathVariable UUID householdId,
+                              @PathVariable UUID billId,
+                              @Valid @RequestBody UpdateBillRequest req,
+                              Authentication auth) {
+        return billService.updateBill(billId, householdId, UUID.fromString(auth.getName()), req);
     }
 
     @PatchMapping("/{billId}/splits/{splitId}/pay")

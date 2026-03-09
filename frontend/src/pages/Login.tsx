@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { login } from '../api/auth'
+import { getMyHousehold } from '../api/households'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -16,6 +17,15 @@ export default function Login() {
     try {
       const { token } = await login({ email, password })
       localStorage.setItem('token', token)
+      localStorage.setItem('userName', email.split('@')[0])
+      // Restore householdId from backend
+      try {
+        const household = await getMyHousehold()
+        localStorage.setItem('householdId', household.id)
+      } catch {
+        // No household yet — user will be prompted on dashboard
+        localStorage.removeItem('householdId')
+      }
       navigate('/dashboard')
     } catch {
       setError('Invalid email or password.')

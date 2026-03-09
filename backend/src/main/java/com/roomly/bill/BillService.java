@@ -2,6 +2,7 @@ package com.roomly.bill;
 
 import com.roomly.bill.dto.AddNoteRequest;
 import com.roomly.bill.dto.CreateBillRequest;
+import com.roomly.bill.dto.UpdateBillRequest;
 import com.roomly.household.HouseholdMemberRepository;
 import com.roomly.sse.BillEvent;
 import com.roomly.sse.HouseholdEventBus;
@@ -39,20 +40,17 @@ public class BillService {
         this.eventBus = eventBus;
     }
 
-    // C1: require caller to be a member before listing bills
     public Flux<Bill> listBills(UUID householdId, UUID userId) {
         return requireMember(householdId, userId)
                 .flatMapMany(m -> billRepository.findByHouseholdId(householdId));
     }
 
     public Mono<Bill> createBill(UUID householdId, UUID creatorId, CreateBillRequest req) {
-        // C1: verify caller belongs to the household before creating a bill
         return requireMember(householdId, creatorId)
                 .flatMap(m -> createBillInternal(householdId, creatorId, req));
     }
 
     private Mono<Bill> createBillInternal(UUID householdId, UUID creatorId, CreateBillRequest req) {
-        // I3: validate percentages before touching the DB
         if ("PERCENTAGE".equals(req.splitMode())) {
             if (req.percentages() == null || req.percentages().isEmpty()) {
                 return Mono.error(new IllegalArgumentException(
@@ -70,12 +68,149 @@ public class BillService {
                 req.recurrence(), req.totalAmount(), req.splitMode(), creatorId, null);
 
         return billRepository.save(bill)
-                .flatMap(saved -> computeSplits(saved, req)
+                .flatMap(saved -> computeSplitsFromBill(saved)
                         .collectList()
                         .flatMapMany(splits -> splitRepository.saveAll(splits))
                         .then(Mono.just(saved)))
                 .doOnSuccess(saved -> eventBus.publish(householdId,
                         new BillEvent("BILL_CREATED", saved.id(), null, creatorId, OffsetDateTime.now())));
+    }
+
+    // B1: get splits for a bill (membership-checked)
+    public Flux<BillSplit> getSplits(UUID billId, UUID householdId, UUID userId) {
+        return requireMember(householdId, userId)
+                .flatMapMany(m -> splitRepository.findByBillId(billId));
+    }
+
+    // B3: update bill fields; if totalAmount changes, recalculate splits
+    public Mono<Bill> updateBill(UUID billId, UUID householdId, UUID userId, UpdateBillRequest req) {
+        return requireMember(householdId, userId)
+                .flatMap(m -> billRepository.findById(billId))
+                .flatMap(existing -> {
+                    var updated = new Bill(
+                            existing.id(),
+                            existing.householdId(),
+                            req.title() != null ? req.title() : existing.title(),
+                            req.description() != null ? req.description() : existing.description(),
+                            req.dueDate() != null ? req.dueDate() : existing.dueDate(),
+                            existing.recurrence(),
+                            req.totalAmount() != null ? req.totalAmount() : existing.totalAmount(),
+                            existing.splitMode(),
+                            existing.createdBy(),
+                            existing.createdAt()
+                    );
+
+                    Mono<Bill> saveBill = billRepository.save(updated);
+
+                    if (req.totalAmount() != null && req.totalAmount().compareTo(existing.totalAmount()) != 0) {
+                        // Amount changed — recalculate splits
+                        saveBill = saveBill.flatMap(saved ->
+                                splitRepository.findByBillId(saved.id())
+                                        .map(BillSplit::id)
+                                        .collectList()
+                                        .flatMap(ids -> splitRepository.deleteAllById(ids))
+                                        .then(Mono.just(saved))
+                                        .flatMap(saved2 -> computeSplitsFromBill(saved2)
+                                                .collectList()
+                                                .flatMapMany(splits -> splitRepository.saveAll(splits))
+                                                .then(Mono.just(saved2)))
+                        );
+                    }
+
+                    return saveBill.doOnSuccess(saved ->
+                            eventBus.publish(householdId,
+                                    new BillEvent("BILL_UPDATED", saved.id(), null, userId, OffsetDateTime.now())));
+                });
+    }
+
+    public Mono<BillSplit> markSplitPaid(UUID splitId, UUID paidByUserId) {
+        return splitRepository.findById(splitId)
+                .flatMap(split -> billRepository.findById(split.billId())
+                        .flatMap(bill -> requireMember(bill.householdId(), paidByUserId)
+                                .flatMap(m -> {
+                                    var updated = new BillSplit(split.id(), split.billId(), split.userId(),
+                                            split.amountOwed(), OffsetDateTime.now(), paidByUserId, split.note());
+                                    return splitRepository.save(updated)
+                                            .doOnSuccess(u -> eventBus.publish(bill.householdId(),
+                                                    new BillEvent("SPLIT_PAID", bill.id(), u.id(), paidByUserId, OffsetDateTime.now())))
+                                            .flatMap(u -> maybeReplicateBill(bill));
+                                })));
+    }
+
+    public Mono<List<BillSplit>> markAllSplitsPaid(UUID billId, UUID paidByUserId) {
+        return billRepository.findById(billId)
+                .flatMap(bill -> requireMember(bill.householdId(), paidByUserId)
+                        .flatMap(m -> splitRepository.findByBillId(billId)
+                                .map(split -> new BillSplit(split.id(), split.billId(), split.userId(),
+                                        split.amountOwed(), OffsetDateTime.now(), paidByUserId, split.note()))
+                                .collectList()
+                                .flatMap(splits -> splitRepository.saveAll(splits).collectList())
+                                .doOnSuccess(splits -> eventBus.publish(bill.householdId(),
+                                        new BillEvent("SPLIT_MARKED_ALL_PAID", bill.id(), null, paidByUserId, OffsetDateTime.now())))
+                                .flatMap(splits -> replicateBill(bill).thenReturn(splits))));
+    }
+
+    // B2: auto-replicate recurring bill when the last split is paid
+    private Mono<BillSplit> maybeReplicateBill(Bill bill) {
+        if ("ONCE".equals(bill.recurrence())) {
+            return splitRepository.findById(bill.id()); // no-op path — just return something
+        }
+        return splitRepository.findByBillId(bill.id())
+                .filter(s -> s.paidAt() == null)
+                .count()
+                .flatMap(unpaid -> {
+                    if (unpaid == 0) return replicateBill(bill);
+                    return Mono.empty();
+                })
+                .then(splitRepository.findByBillId(bill.id()).last());
+    }
+
+    private Mono<Bill> replicateBill(Bill original) {
+        if ("ONCE".equals(original.recurrence())) return Mono.empty();
+
+        var nextDueDate = "MONTHLY".equals(original.recurrence())
+                ? original.dueDate().plusMonths(1)
+                : original.dueDate().plusWeeks(1);
+
+        var nextBill = new Bill(null, original.householdId(), original.title(), original.description(),
+                nextDueDate, original.recurrence(), original.totalAmount(), original.splitMode(),
+                original.createdBy(), null);
+
+        return billRepository.save(nextBill)
+                .flatMap(saved -> computeSplitsFromBill(saved)
+                        .collectList()
+                        .flatMapMany(splits -> splitRepository.saveAll(splits))
+                        .then(Mono.just(saved)))
+                .doOnSuccess(saved -> eventBus.publish(original.householdId(),
+                        new BillEvent("BILL_CREATED", saved.id(), null, original.createdBy(), OffsetDateTime.now())));
+    }
+
+    public Mono<BillNote> addNote(UUID billId, UUID householdId, UUID userId, String content) {
+        return requireMember(householdId, userId)
+                .flatMap(m -> {
+                    var note = new BillNote(null, billId, userId, content, null);
+                    return billNoteRepository.save(note);
+                });
+    }
+
+    public Flux<BillNote> getNotes(UUID billId, UUID householdId, UUID userId) {
+        return requireMember(householdId, userId)
+                .flatMapMany(m -> billNoteRepository.findByBillIdOrderByCreatedAtAsc(billId));
+    }
+
+    // Compute splits using only the bill's own fields (used for create + update + replicate)
+    private Flux<BillSplit> computeSplitsFromBill(Bill bill) {
+        return memberRepository.findByHouseholdId(bill.householdId())
+                .collectList()
+                .flatMapMany(members -> switch (bill.splitMode()) {
+                    case "EQUAL" -> {
+                        BigDecimal each = bill.totalAmount().divide(BigDecimal.valueOf(members.size()), 2, RoundingMode.HALF_UP);
+                        yield Flux.fromIterable(members)
+                                .map(m -> new BillSplit(null, bill.id(), m.userId(), each, null, null, null));
+                    }
+                    case "INCOME_RATIO" -> computeIncomeRatio(bill, members);
+                    default -> Flux.error(new IllegalArgumentException("Cannot recompute splits for mode: " + bill.splitMode()));
+                });
     }
 
     private Flux<BillSplit> computeSplits(Bill bill, CreateBillRequest req) {
@@ -112,7 +247,6 @@ public class BillService {
                     BigDecimal totalIncome = users.stream()
                             .map(u -> u.monthlyIncome() != null ? u.monthlyIncome() : BigDecimal.ZERO)
                             .reduce(BigDecimal.ZERO, BigDecimal::add);
-
                     return Flux.fromIterable(users).map(u -> {
                         BigDecimal income = u.monthlyIncome() != null ? u.monthlyIncome() : BigDecimal.ZERO;
                         BigDecimal ratio = totalIncome.compareTo(BigDecimal.ZERO) == 0
@@ -122,47 +256,6 @@ public class BillService {
                         return new BillSplit(null, bill.id(), u.id(), amount, null, null, null);
                     });
                 });
-    }
-
-    // C2: verify caller belongs to the household before mutating splits
-    public Mono<BillSplit> markSplitPaid(UUID splitId, UUID paidByUserId) {
-        return splitRepository.findById(splitId)
-                .flatMap(split -> billRepository.findById(split.billId())
-                        .flatMap(bill -> requireMember(bill.householdId(), paidByUserId)
-                                .flatMap(m -> {
-                                    var updated = new BillSplit(split.id(), split.billId(), split.userId(),
-                                            split.amountOwed(), OffsetDateTime.now(), paidByUserId, split.note());
-                                    return splitRepository.save(updated)
-                                            .doOnSuccess(u -> eventBus.publish(bill.householdId(),
-                                                    new BillEvent("SPLIT_PAID", bill.id(), u.id(), paidByUserId, OffsetDateTime.now())));
-                                })));
-    }
-
-    // C2: same for mark-all
-    public Mono<List<BillSplit>> markAllSplitsPaid(UUID billId, UUID paidByUserId) {
-        return billRepository.findById(billId)
-                .flatMap(bill -> requireMember(bill.householdId(), paidByUserId)
-                        .flatMap(m -> splitRepository.findByBillId(billId)
-                                .map(split -> new BillSplit(split.id(), split.billId(), split.userId(),
-                                        split.amountOwed(), OffsetDateTime.now(), paidByUserId, split.note()))
-                                .collectList()
-                                .flatMap(splits -> splitRepository.saveAll(splits).collectList())
-                                .doOnSuccess(splits -> eventBus.publish(bill.householdId(),
-                                        new BillEvent("SPLIT_MARKED_ALL_PAID", bill.id(), null, paidByUserId, OffsetDateTime.now())))));
-    }
-
-    // C1: notes also require membership
-    public Mono<BillNote> addNote(UUID billId, UUID householdId, UUID userId, String content) {
-        return requireMember(householdId, userId)
-                .flatMap(m -> {
-                    var note = new BillNote(null, billId, userId, content, null);
-                    return billNoteRepository.save(note);
-                });
-    }
-
-    public Flux<BillNote> getNotes(UUID billId, UUID householdId, UUID userId) {
-        return requireMember(householdId, userId)
-                .flatMapMany(m -> billNoteRepository.findByBillIdOrderByCreatedAtAsc(billId));
     }
 
     private Mono<com.roomly.household.HouseholdMember> requireMember(UUID householdId, UUID userId) {
