@@ -47,18 +47,28 @@ public class SecurityConfig {
 
     private WebFilter jwtFilter() {
         return (exchange, chain) -> {
-            String header = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-            if (header != null && header.startsWith("Bearer ")) {
-                String token = header.substring(7);
-                if (jwtUtil.isValid(token)) {
-                    String userId = jwtUtil.extractUserId(token);
-                    var auth = new UsernamePasswordAuthenticationToken(
-                            userId, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
-                    return chain.filter(exchange)
-                            .contextWrite(ReactiveSecurityContextHolder.withAuthentication(auth));
-                }
+            String token = extractToken(exchange.getRequest());
+            if (token != null && jwtUtil.isValid(token)) {
+                String userId = jwtUtil.extractUserId(token);
+                var auth = new UsernamePasswordAuthenticationToken(
+                        userId, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+                return chain.filter(exchange)
+                        .contextWrite(ReactiveSecurityContextHolder.withAuthentication(auth));
             }
             return chain.filter(exchange);
         };
+    }
+
+    private String extractToken(org.springframework.http.server.reactive.ServerHttpRequest request) {
+        String header = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        if (header != null && header.startsWith("Bearer ")) {
+            return header.substring(7);
+        }
+        // Fallback: query param for SSE EventSource (browsers can't set headers)
+        String queryToken = request.getQueryParams().getFirst("token");
+        if (queryToken != null && !queryToken.isBlank()) {
+            return queryToken;
+        }
+        return null;
     }
 }

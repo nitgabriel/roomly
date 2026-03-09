@@ -1,0 +1,16 @@
+import client from './client'
+
+export interface HouseholdResponse {
+  id: string
+  name: string
+  inviteCode: string
+}
+
+export const createHousehold = (name: string) =>
+  client.post<HouseholdResponse>('/households', { name }).then(r => r.data)
+
+export const joinHousehold = (inviteCode: string) =>
+  client.post<HouseholdResponse>(`/households/join/${inviteCode}`).then(r => r.data)
+
+export const getMyHousehold = () =>
+  client.get<HouseholdResponse>('/households/mine').then(r => r.data)

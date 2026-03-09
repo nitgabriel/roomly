@@ -29,6 +29,12 @@ public class HouseholdService {
                 .map(h -> new HouseholdResponse(h.id(), h.name(), h.inviteCode()));
     }
 
+    public Mono<HouseholdResponse> getByUserId(UUID userId) {
+        return memberRepository.findByUserId(userId)
+                .flatMap(member -> householdRepository.findById(member.householdId()))
+                .map(h -> new HouseholdResponse(h.id(), h.name(), h.inviteCode()));
+    }
+
     public Mono<HouseholdResponse> join(String inviteCode, UUID userId) {
         return householdRepository.findByInviteCode(inviteCode)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Invalid invite code")))

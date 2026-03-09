@@ -25,6 +25,11 @@ public class HouseholdController {
         return householdService.create(req, UUID.fromString(auth.getName()));
     }
 
+    @GetMapping("/mine")
+    public Mono<HouseholdResponse> mine(Authentication auth) {
+        return householdService.getByUserId(UUID.fromString(auth.getName()));
+    }
+
     @PostMapping("/join/{inviteCode}")
     public Mono<HouseholdResponse> join(@PathVariable String inviteCode, Authentication auth) {
         return householdService.join(inviteCode, UUID.fromString(auth.getName()));

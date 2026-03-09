@@ -1,0 +1,83 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background-color: #0D0D12;
+  color: #EDE8E3;
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #16161F; }
+::-webkit-scrollbar-thumb { background: #2A2A38; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #3E3E52; }
+
+/* Gold amount glow animation */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+.animate-fade-up {
+  animation: fadeUp 0.4s ease forwards;
+}
+
+.animate-fade-up-delay-1 { animation: fadeUp 0.4s ease 0.05s both; }
+.animate-fade-up-delay-2 { animation: fadeUp 0.4s ease 0.1s both; }
+.animate-fade-up-delay-3 { animation: fadeUp 0.4s ease 0.15s both; }
+.animate-fade-up-delay-4 { animation: fadeUp 0.4s ease 0.2s both; }
+.animate-fade-up-delay-5 { animation: fadeUp 0.4s ease 0.25s both; }
+
+.gold-shimmer {
+  background: linear-gradient(90deg, #E4B84A 0%, #F0CC6E 50%, #E4B84A 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: shimmer 3s linear infinite;
+}
+
+/* Reusable component classes */
+@layer components {
+  .label-style {
+    @apply block text-xs font-body font-medium text-ink-muted uppercase tracking-widest mb-2;
+  }
+
+  .input-style {
+    @apply w-full bg-bg-elevated border border-bg-border rounded-lg px-4 py-3 text-ink font-body placeholder-ink-faint focus:border-gold transition-colors;
+  }
+}
+
+/* Input reset */
+input, textarea {
+  background: transparent;
+  outline: none;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #1E1E2A inset;
+  -webkit-text-fill-color: #EDE8E3;
+}
