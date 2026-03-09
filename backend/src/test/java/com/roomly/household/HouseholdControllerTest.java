@@ -43,12 +43,12 @@ class HouseholdControllerTest {
     void setup() {
         client.post().uri("/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(new RegisterRequest("Owner", "owner@test.com", "pass123", null))
+                .bodyValue(new RegisterRequest("Owner", "owner@test.com", "pass1234", null))
                 .exchange().expectStatus().isCreated();
 
         token = client.post().uri("/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(new LoginRequest("owner@test.com", "pass123"))
+                .bodyValue(new LoginRequest("owner@test.com", "pass1234"))
                 .exchange()
                 .returnResult(AuthResponse.class)
                 .getResponseBody().blockFirst().token();

@@ -38,10 +38,14 @@ public class HouseholdService {
     public Mono<HouseholdResponse> join(String inviteCode, UUID userId) {
         return householdRepository.findByInviteCode(inviteCode)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Invalid invite code")))
-                .flatMap(household -> {
-                    var member = new HouseholdMember(null, household.id(), userId, "MEMBER", null);
-                    return memberRepository.save(member).thenReturn(household);
-                })
-                .map(h -> new HouseholdResponse(h.id(), h.name(), h.inviteCode()));
+                .flatMap(household -> memberRepository
+                        .findByHouseholdIdAndUserId(household.id(), userId)
+                        .<HouseholdResponse>flatMap(existing -> Mono.error(
+                                new IllegalArgumentException("Already a member of this household")))
+                        .switchIfEmpty(Mono.defer(() -> {
+                            var member = new HouseholdMember(null, household.id(), userId, "MEMBER", null);
+                            return memberRepository.save(member)
+                                    .thenReturn(new HouseholdResponse(household.id(), household.name(), household.inviteCode()));
+                        })));
     }
 }

@@ -3,6 +3,7 @@ package com.roomly.auth;
 import com.roomly.auth.dto.AuthResponse;
 import com.roomly.auth.dto.LoginRequest;
 import com.roomly.auth.dto.RegisterRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
@@ -19,7 +20,7 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public Mono<Void> register(@RequestBody RegisterRequest req) {
+    public Mono<Void> register(@Valid @RequestBody RegisterRequest req) {
         return authService.register(req).then();
     }
 

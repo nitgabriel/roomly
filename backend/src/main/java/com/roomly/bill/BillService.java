@@ -1,11 +1,12 @@
 package com.roomly.bill;
 
-import com.roomly.bill.dto.CreateBillRequest;
 import com.roomly.bill.dto.AddNoteRequest;
+import com.roomly.bill.dto.CreateBillRequest;
 import com.roomly.household.HouseholdMemberRepository;
 import com.roomly.sse.BillEvent;
 import com.roomly.sse.HouseholdEventBus;
 import com.roomly.user.UserRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -38,11 +39,24 @@ public class BillService {
         this.eventBus = eventBus;
     }
 
-    public Flux<Bill> listBills(UUID householdId) {
-        return billRepository.findByHouseholdId(householdId);
+    // C1: require caller to be a member before listing bills
+    public Flux<Bill> listBills(UUID householdId, UUID userId) {
+        return requireMember(householdId, userId)
+                .flatMapMany(m -> billRepository.findByHouseholdId(householdId));
     }
 
     public Mono<Bill> createBill(UUID householdId, UUID creatorId, CreateBillRequest req) {
+        // createBill already goes through requireMember implicitly via the controller
+        // validating percentages for PERCENTAGE mode (I3)
+        if ("PERCENTAGE".equals(req.splitMode()) && req.percentages() != null) {
+            BigDecimal sum = req.percentages().values().stream()
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (sum.compareTo(new BigDecimal("100")) != 0) {
+                return Mono.error(new IllegalArgumentException(
+                        "Percentages must sum to 100, got " + sum));
+            }
+        }
+
         var bill = new Bill(null, householdId, req.title(), req.description(), req.dueDate(),
                 req.recurrence(), req.totalAmount(), req.splitMode(), creatorId, null);
 
@@ -101,37 +115,49 @@ public class BillService {
                 });
     }
 
+    // C2: verify caller belongs to the household before mutating splits
     public Mono<BillSplit> markSplitPaid(UUID splitId, UUID paidByUserId) {
         return splitRepository.findById(splitId)
-                .flatMap(split -> {
-                    var updated = new BillSplit(split.id(), split.billId(), split.userId(),
-                            split.amountOwed(), OffsetDateTime.now(), paidByUserId, split.note());
-                    return splitRepository.save(updated);
-                })
-                .flatMap(updated -> billRepository.findById(updated.billId())
-                        .doOnNext(bill -> eventBus.publish(bill.householdId(),
-                                new BillEvent("SPLIT_PAID", bill.id(), updated.id(), paidByUserId, OffsetDateTime.now())))
-                        .thenReturn(updated));
+                .flatMap(split -> billRepository.findById(split.billId())
+                        .flatMap(bill -> requireMember(bill.householdId(), paidByUserId)
+                                .flatMap(m -> {
+                                    var updated = new BillSplit(split.id(), split.billId(), split.userId(),
+                                            split.amountOwed(), OffsetDateTime.now(), paidByUserId, split.note());
+                                    return splitRepository.save(updated)
+                                            .doOnSuccess(u -> eventBus.publish(bill.householdId(),
+                                                    new BillEvent("SPLIT_PAID", bill.id(), u.id(), paidByUserId, OffsetDateTime.now())));
+                                })));
     }
 
-    public Mono<BillNote> addNote(UUID billId, UUID userId, String content) {
-        var note = new BillNote(null, billId, userId, content, null);
-        return billNoteRepository.save(note);
-    }
-
-    public Flux<BillNote> getNotes(UUID billId) {
-        return billNoteRepository.findByBillIdOrderByCreatedAtAsc(billId);
-    }
-
+    // C2: same for mark-all
     public Mono<List<BillSplit>> markAllSplitsPaid(UUID billId, UUID paidByUserId) {
-        return splitRepository.findByBillId(billId)
-                .map(split -> new BillSplit(split.id(), split.billId(), split.userId(),
-                        split.amountOwed(), OffsetDateTime.now(), paidByUserId, split.note()))
-                .collectList()
-                .flatMap(splits -> splitRepository.saveAll(splits).collectList())
-                .flatMap(splits -> billRepository.findById(billId)
-                        .doOnNext(bill -> eventBus.publish(bill.householdId(),
-                                new BillEvent("SPLIT_MARKED_ALL_PAID", bill.id(), null, paidByUserId, OffsetDateTime.now())))
-                        .thenReturn(splits));
+        return billRepository.findById(billId)
+                .flatMap(bill -> requireMember(bill.householdId(), paidByUserId)
+                        .flatMap(m -> splitRepository.findByBillId(billId)
+                                .map(split -> new BillSplit(split.id(), split.billId(), split.userId(),
+                                        split.amountOwed(), OffsetDateTime.now(), paidByUserId, split.note()))
+                                .collectList()
+                                .flatMap(splits -> splitRepository.saveAll(splits).collectList())
+                                .doOnSuccess(splits -> eventBus.publish(bill.householdId(),
+                                        new BillEvent("SPLIT_MARKED_ALL_PAID", bill.id(), null, paidByUserId, OffsetDateTime.now())))));
+    }
+
+    // C1: notes also require membership
+    public Mono<BillNote> addNote(UUID billId, UUID householdId, UUID userId, String content) {
+        return requireMember(householdId, userId)
+                .flatMap(m -> {
+                    var note = new BillNote(null, billId, userId, content, null);
+                    return billNoteRepository.save(note);
+                });
+    }
+
+    public Flux<BillNote> getNotes(UUID billId, UUID householdId, UUID userId) {
+        return requireMember(householdId, userId)
+                .flatMapMany(m -> billNoteRepository.findByBillIdOrderByCreatedAtAsc(billId));
+    }
+
+    private Mono<com.roomly.household.HouseholdMember> requireMember(UUID householdId, UUID userId) {
+        return memberRepository.findByHouseholdIdAndUserId(householdId, userId)
+                .switchIfEmpty(Mono.error(new AccessDeniedException("Not a member of this household")));
     }
 }

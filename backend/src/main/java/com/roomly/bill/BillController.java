@@ -2,6 +2,7 @@ package com.roomly.bill;
 
 import com.roomly.bill.dto.AddNoteRequest;
 import com.roomly.bill.dto.CreateBillRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -22,14 +23,14 @@ public class BillController {
     }
 
     @GetMapping
-    public Flux<Bill> list(@PathVariable UUID householdId) {
-        return billService.listBills(householdId);
+    public Flux<Bill> list(@PathVariable UUID householdId, Authentication auth) {
+        return billService.listBills(householdId, UUID.fromString(auth.getName()));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Mono<Bill> create(@PathVariable UUID householdId,
-                              @RequestBody CreateBillRequest req,
+                              @Valid @RequestBody CreateBillRequest req,
                               Authentication auth) {
         return billService.createBill(householdId, UUID.fromString(auth.getName()), req);
     }
@@ -46,14 +47,17 @@ public class BillController {
 
     @PostMapping("/{billId}/notes")
     @ResponseStatus(HttpStatus.CREATED)
-    public Mono<BillNote> addNote(@PathVariable UUID billId,
-                                   @RequestBody AddNoteRequest req,
+    public Mono<BillNote> addNote(@PathVariable UUID householdId,
+                                   @PathVariable UUID billId,
+                                   @Valid @RequestBody AddNoteRequest req,
                                    Authentication auth) {
-        return billService.addNote(billId, UUID.fromString(auth.getName()), req.content());
+        return billService.addNote(billId, householdId, UUID.fromString(auth.getName()), req.content());
     }
 
     @GetMapping("/{billId}/notes")
-    public Flux<BillNote> getNotes(@PathVariable UUID billId) {
-        return billService.getNotes(billId);
+    public Flux<BillNote> getNotes(@PathVariable UUID householdId,
+                                    @PathVariable UUID billId,
+                                    Authentication auth) {
+        return billService.getNotes(billId, householdId, UUID.fromString(auth.getName()));
     }
 }
