@@ -9,8 +9,6 @@ import ConfirmModal from '../components/ConfirmModal'
 import Layout from '../components/Layout'
 import { useAppToast } from '../App'
 
-const householdId = localStorage.getItem('householdId') ?? ''
-
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(amount)
 }
@@ -28,6 +26,7 @@ function relativeTime(dateStr: string): string {
 }
 
 export default function BillDetail() {
+  const householdId = localStorage.getItem('householdId') ?? ''
   const { id: billId } = useParams<{ id: string }>()
   const queryClient = useQueryClient()
   const { toast } = useAppToast()

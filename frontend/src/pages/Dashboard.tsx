@@ -7,8 +7,6 @@ import BillCard from '../components/BillCard'
 import Layout from '../components/Layout'
 import { BillCardSkeleton, StatCardSkeleton } from '../components/Skeleton'
 
-const householdId = localStorage.getItem('householdId') ?? ''
-
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(amount)
 }
@@ -32,6 +30,7 @@ function buildMonthlyData(bills: Bill[]) {
 }
 
 export default function Dashboard() {
+  const householdId = localStorage.getItem('householdId') ?? ''
   useHouseholdEvents(householdId || undefined)
 
   const { data: bills = [], isLoading } = useQuery({

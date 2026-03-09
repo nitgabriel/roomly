@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createHousehold, joinHousehold, getHousehold, regenerateInviteCode } from '../api/households'
 import Layout from '../components/Layout'
+import ConfirmModal from '../components/ConfirmModal'
 import { useAppToast } from '../App'
 
 export default function Household() {
@@ -15,6 +16,8 @@ export default function Household() {
   const [joinLoading, setJoinLoading] = useState(false)
   const [joinError, setJoinError] = useState('')
   const [copied, setCopied] = useState(false)
+  const [showReplaceConfirm, setShowReplaceConfirm] = useState(false)
+  const [pendingName, setPendingName] = useState('')
   // Reactive: query key tracks localStorage householdId so it updates instantly after create/join
   const [activeId, setActiveId] = useState<string | null>(localStorage.getItem('householdId'))
 
@@ -35,13 +38,12 @@ export default function Household() {
     onError: () => toast('Failed to regenerate code', 'error'),
   })
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const doCreate = async (householdName: string) => {
     setCreateLoading(true)
     try {
-      const data = await createHousehold(name)
+      const data = await createHousehold(householdName)
       localStorage.setItem('householdId', data.id)
-      setActiveId(data.id)  // triggers query key change → instant refetch
+      setActiveId(data.id)
       queryClient.invalidateQueries({ queryKey: ['myHousehold'] })
       setName('')
       toast('Household created!', 'success')
@@ -50,6 +52,22 @@ export default function Household() {
     } finally {
       setCreateLoading(false)
     }
+  }
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (current) {
+      // Already in a household — confirm before replacing
+      setPendingName(name)
+      setShowReplaceConfirm(true)
+      return
+    }
+    await doCreate(name)
+  }
+
+  const confirmCreate = async () => {
+    setShowReplaceConfirm(false)
+    await doCreate(pendingName)
   }
 
   const handleJoin = async (e: React.FormEvent) => {
@@ -78,6 +96,14 @@ export default function Household() {
 
   return (
     <Layout>
+      {showReplaceConfirm && (
+        <ConfirmModal
+          message={`You're already in "${current?.name}". Creating a new household will switch you to it — you'll lose access to the current one unless you rejoin. Continue?`}
+          onConfirm={confirmCreate}
+          onCancel={() => setShowReplaceConfirm(false)}
+        />
+      )}
+
       <div className="space-y-6">
         <h1 className="font-display text-3xl text-ink animate-fade-up">Household</h1>
 

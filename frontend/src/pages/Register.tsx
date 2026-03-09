@@ -21,8 +21,9 @@ export default function Register() {
         monthlyIncome: form.monthlyIncome ? parseFloat(form.monthlyIncome) : undefined
       })
       navigate('/login')
-    } catch {
-      setError('Registration failed. Email may already be in use.')
+    } catch (err: any) {
+      const detail = err?.response?.data?.detail
+      setError(detail ?? 'Registration failed. Email may already be in use.')
     } finally {
       setLoading(false)
     }

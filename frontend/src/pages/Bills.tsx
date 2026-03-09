@@ -7,9 +7,8 @@ import SplitModeSelector from '../components/SplitModeSelector'
 import Layout from '../components/Layout'
 import { useAppToast } from '../App'
 
-const householdId = localStorage.getItem('householdId') ?? ''
-
 export default function Bills() {
+  const householdId = localStorage.getItem('householdId') ?? ''
   const queryClient = useQueryClient()
   const { toast } = useAppToast()
   const [showForm, setShowForm] = useState(false)
