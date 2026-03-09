@@ -2,6 +2,7 @@ package com.roomly.household;
 
 import com.roomly.household.dto.CreateHouseholdRequest;
 import com.roomly.household.dto.HouseholdResponse;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -21,7 +22,7 @@ public class HouseholdController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Mono<HouseholdResponse> create(@RequestBody CreateHouseholdRequest req, Authentication auth) {
+    public Mono<HouseholdResponse> create(@Valid @RequestBody CreateHouseholdRequest req, Authentication auth) {
         return householdService.create(req, UUID.fromString(auth.getName()));
     }
 

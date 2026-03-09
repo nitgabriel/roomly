@@ -46,9 +46,18 @@ public class BillService {
     }
 
     public Mono<Bill> createBill(UUID householdId, UUID creatorId, CreateBillRequest req) {
-        // createBill already goes through requireMember implicitly via the controller
-        // validating percentages for PERCENTAGE mode (I3)
-        if ("PERCENTAGE".equals(req.splitMode()) && req.percentages() != null) {
+        // C1: verify caller belongs to the household before creating a bill
+        return requireMember(householdId, creatorId)
+                .flatMap(m -> createBillInternal(householdId, creatorId, req));
+    }
+
+    private Mono<Bill> createBillInternal(UUID householdId, UUID creatorId, CreateBillRequest req) {
+        // I3: validate percentages before touching the DB
+        if ("PERCENTAGE".equals(req.splitMode())) {
+            if (req.percentages() == null || req.percentages().isEmpty()) {
+                return Mono.error(new IllegalArgumentException(
+                        "Percentages map is required for PERCENTAGE split mode"));
+            }
             BigDecimal sum = req.percentages().values().stream()
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             if (sum.compareTo(new BigDecimal("100")) != 0) {

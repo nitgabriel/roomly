@@ -49,6 +49,7 @@ class BillServiceTest {
         var savedBill = new Bill(billId, householdId, "Rent", null, LocalDate.now().plusDays(5),
                 "ONCE", new BigDecimal("1000.00"), "EQUAL", user1, null);
 
+        when(memberRepository.findByHouseholdIdAndUserId(householdId, user1)).thenReturn(Mono.just(member1));
         when(memberRepository.findByHouseholdId(householdId)).thenReturn(Flux.just(member1, member2));
         when(billRepository.save(any())).thenReturn(Mono.just(savedBill));
 
