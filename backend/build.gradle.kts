@@ -20,7 +20,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql:10.10.0")
-    implementation("org.postgresql:r2dbc-postgresql:1.0.4.RELEASE")
+    implementation("org.postgresql:r2dbc-postgresql")
     // Flyway needs JDBC to run migrations (R2DBC not supported by Flyway directly)
     implementation("org.postgresql:postgresql")
     implementation("io.jsonwebtoken:jjwt-api:0.12.5")
