@@ -8,6 +8,7 @@ import Dashboard from './pages/Dashboard'
 import Bills from './pages/Bills'
 import BillDetail from './pages/BillDetail'
 import Household from './pages/Household'
+import Profile from './pages/Profile'
 
 interface ToastContextValue {
   toast: (message: string, type?: ToastType) => void
@@ -33,6 +34,7 @@ export default function App() {
           <Route path="/bills" element={<PrivateRoute><Bills /></PrivateRoute>} />
           <Route path="/bills/:id" element={<PrivateRoute><BillDetail /></PrivateRoute>} />
           <Route path="/household" element={<PrivateRoute><Household /></PrivateRoute>} />
+          <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
           <Route path="*" element={<Navigate to="/dashboard" />} />
         </Routes>
         <ToastContainer toasts={toasts} dismiss={dismiss} />

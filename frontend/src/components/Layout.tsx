@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { getMyHousehold } from '../api/households'
 
@@ -93,11 +93,18 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </button>
 
               {open && (
-                <div className="absolute right-0 top-10 w-44 bg-bg-surface border border-bg-border rounded-xl shadow-surface py-1 animate-fade-up z-50">
+                <div className="absolute right-0 top-10 w-48 bg-bg-surface border border-bg-border rounded-xl shadow-surface py-1 animate-fade-up z-50">
                   <div className="px-4 py-2.5 border-b border-bg-border">
                     <p className="text-xs text-ink-muted font-body">Signed in as</p>
                     <p className="text-sm text-ink font-body font-medium truncate">{getUserName()}</p>
                   </div>
+                  <Link
+                    to="/profile"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2 px-4 py-2.5 text-sm font-body text-ink-muted hover:text-ink hover:bg-bg-elevated transition-colors"
+                  >
+                    Edit profile
+                  </Link>
                   <button
                     onClick={logout}
                     className="w-full text-left px-4 py-2.5 text-sm font-body text-rose/80 hover:text-rose hover:bg-rose/5 transition-colors"
