@@ -67,4 +67,45 @@ class BillServiceTest {
         assertThat(splits).hasSize(2);
         assertThat(splits).allMatch(s -> s.amountOwed().compareTo(new BigDecimal("500.00")) == 0);
     }
+
+    @Test
+    void percentageSplitStoresPercentageOnEachSplit() {
+        UUID householdId = UUID.randomUUID();
+        UUID user1 = UUID.randomUUID();
+        UUID user2 = UUID.randomUUID();
+
+        var member1 = new HouseholdMember(UUID.randomUUID(), householdId, user1, "OWNER", null);
+        var member2 = new HouseholdMember(UUID.randomUUID(), householdId, user2, "MEMBER", null);
+
+        UUID billId = UUID.randomUUID();
+        var savedBill = new Bill(billId, householdId, "Rent", null, LocalDate.now().plusDays(5),
+                "ONCE", new BigDecimal("1000.00"), "PERCENTAGE", user1, null);
+
+        when(memberRepository.findByHouseholdIdAndUserId(householdId, user1)).thenReturn(Mono.just(member1));
+        when(memberRepository.findByHouseholdId(householdId)).thenReturn(Flux.just(member1, member2));
+        when(billRepository.save(any())).thenReturn(Mono.just(savedBill));
+
+        ArgumentCaptor<Iterable<BillSplit>> splitsCaptor = ArgumentCaptor.forClass(Iterable.class);
+        when(splitRepository.saveAll(splitsCaptor.capture())).thenAnswer(inv -> Flux.fromIterable(inv.getArgument(0)));
+
+        var percentages = new java.util.HashMap<UUID, BigDecimal>();
+        percentages.put(user1, new BigDecimal("70"));
+        percentages.put(user2, new BigDecimal("30"));
+
+        var req = new CreateBillRequest("Rent", null, LocalDate.now().plusDays(5),
+                "ONCE", new BigDecimal("1000.00"), "PERCENTAGE", percentages);
+
+        StepVerifier.create(billService.createBill(householdId, user1, req))
+                .expectNextMatches(bill -> bill.id().equals(billId))
+                .verifyComplete();
+
+        var splits = (java.util.List<BillSplit>) splitsCaptor.getValue();
+        assertThat(splits).hasSize(2);
+        assertThat(splits).anyMatch(s -> s.userId().equals(user1)
+                && s.amountOwed().compareTo(new BigDecimal("700.00")) == 0
+                && s.percentage().compareTo(new BigDecimal("70")) == 0);
+        assertThat(splits).anyMatch(s -> s.userId().equals(user2)
+                && s.amountOwed().compareTo(new BigDecimal("300.00")) == 0
+                && s.percentage().compareTo(new BigDecimal("30")) == 0);
+    }
 }

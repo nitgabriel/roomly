@@ -15,5 +15,6 @@ public record BillSplit(
     @Column("amount_owed") BigDecimal amountOwed,
     @Column("paid_at") OffsetDateTime paidAt,
     @Column("paid_by") UUID paidBy,
-    String note
+    String note,
+    BigDecimal percentage
 ) {}

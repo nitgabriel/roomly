@@ -68,7 +68,7 @@ public class BillService {
                 req.recurrence(), req.totalAmount(), req.splitMode(), creatorId, null);
 
         return billRepository.save(bill)
-                .flatMap(saved -> computeSplitsFromBill(saved)
+                .flatMap(saved -> computeSplits(saved, req)
                         .collectList()
                         .flatMapMany(splits -> splitRepository.saveAll(splits))
                         .then(Mono.just(saved)))
@@ -129,7 +129,7 @@ public class BillService {
                         .flatMap(bill -> requireMember(bill.householdId(), paidByUserId)
                                 .flatMap(m -> {
                                     var updated = new BillSplit(split.id(), split.billId(), split.userId(),
-                                            split.amountOwed(), OffsetDateTime.now(), paidByUserId, split.note());
+                                            split.amountOwed(), OffsetDateTime.now(), paidByUserId, split.note(), split.percentage());
                                     return splitRepository.save(updated)
                                             .doOnSuccess(u -> eventBus.publish(bill.householdId(),
                                                     new BillEvent("SPLIT_PAID", bill.id(), u.id(), paidByUserId, OffsetDateTime.now())))
@@ -142,7 +142,7 @@ public class BillService {
                 .flatMap(bill -> requireMember(bill.householdId(), paidByUserId)
                         .flatMap(m -> splitRepository.findByBillId(billId)
                                 .map(split -> new BillSplit(split.id(), split.billId(), split.userId(),
-                                        split.amountOwed(), OffsetDateTime.now(), paidByUserId, split.note()))
+                                        split.amountOwed(), OffsetDateTime.now(), paidByUserId, split.note(), split.percentage()))
                                 .collectList()
                                 .flatMap(splits -> splitRepository.saveAll(splits).collectList())
                                 .doOnSuccess(splits -> eventBus.publish(bill.householdId(),
@@ -206,7 +206,7 @@ public class BillService {
                     case "EQUAL" -> {
                         BigDecimal each = bill.totalAmount().divide(BigDecimal.valueOf(members.size()), 2, RoundingMode.HALF_UP);
                         yield Flux.fromIterable(members)
-                                .map(m -> new BillSplit(null, bill.id(), m.userId(), each, null, null, null));
+                                .map(m -> new BillSplit(null, bill.id(), m.userId(), each, null, null, null, null));
                     }
                     case "INCOME_RATIO" -> computeIncomeRatio(bill, members);
                     default -> Flux.error(new IllegalArgumentException("Cannot recompute splits for mode: " + bill.splitMode()));
@@ -227,7 +227,7 @@ public class BillService {
     private Flux<BillSplit> computeEqual(Bill bill, List<com.roomly.household.HouseholdMember> members) {
         BigDecimal each = bill.totalAmount().divide(BigDecimal.valueOf(members.size()), 2, RoundingMode.HALF_UP);
         return Flux.fromIterable(members)
-                .map(m -> new BillSplit(null, bill.id(), m.userId(), each, null, null, null));
+                .map(m -> new BillSplit(null, bill.id(), m.userId(), each, null, null, null, null));
     }
 
     private Flux<BillSplit> computePercentage(Bill bill, List<com.roomly.household.HouseholdMember> members, CreateBillRequest req) {
@@ -235,7 +235,7 @@ public class BillService {
                 .map(m -> {
                     BigDecimal pct = req.percentages().getOrDefault(m.userId(), BigDecimal.ZERO);
                     BigDecimal amount = bill.totalAmount().multiply(pct).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                    return new BillSplit(null, bill.id(), m.userId(), amount, null, null, null);
+                    return new BillSplit(null, bill.id(), m.userId(), amount, null, null, null, null);
                 });
     }
 
@@ -253,7 +253,7 @@ public class BillService {
                                 ? BigDecimal.ONE.divide(BigDecimal.valueOf(users.size()), 10, RoundingMode.HALF_UP)
                                 : income.divide(totalIncome, 10, RoundingMode.HALF_UP);
                         BigDecimal amount = bill.totalAmount().multiply(ratio).setScale(2, RoundingMode.HALF_UP);
-                        return new BillSplit(null, bill.id(), u.id(), amount, null, null, null);
+                        return new BillSplit(null, bill.id(), u.id(), amount, null, null, null, null);
                     });
                 });
     }
