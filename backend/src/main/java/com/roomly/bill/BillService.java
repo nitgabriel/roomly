@@ -235,7 +235,7 @@ public class BillService {
                 .map(m -> {
                     BigDecimal pct = req.percentages().getOrDefault(m.userId(), BigDecimal.ZERO);
                     BigDecimal amount = bill.totalAmount().multiply(pct).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                    return new BillSplit(null, bill.id(), m.userId(), amount, null, null, null, null);
+                    return new BillSplit(null, bill.id(), m.userId(), amount, null, null, null, pct);
                 });
     }
 
