@@ -177,7 +177,7 @@ public class BillService {
                 original.createdBy(), null);
 
         return billRepository.save(nextBill)
-                .flatMap(saved -> computeSplitsFromBill(saved)
+                .flatMap(saved -> computeSplitsFromBill(saved, original.id())
                         .collectList()
                         .flatMapMany(splits -> splitRepository.saveAll(splits))
                         .then(Mono.just(saved)))
@@ -200,6 +200,10 @@ public class BillService {
 
     // Compute splits using only the bill's own fields (used for create + update + replicate)
     private Flux<BillSplit> computeSplitsFromBill(Bill bill) {
+        return computeSplitsFromBill(bill, bill.id());
+    }
+
+    private Flux<BillSplit> computeSplitsFromBill(Bill bill, UUID sourceBillId) {
         return memberRepository.findByHouseholdId(bill.householdId())
                 .collectList()
                 .flatMapMany(members -> switch (bill.splitMode()) {
@@ -208,6 +212,15 @@ public class BillService {
                         yield Flux.fromIterable(members)
                                 .map(m -> new BillSplit(null, bill.id(), m.userId(), each, null, null, null, null));
                     }
+                    case "PERCENTAGE" -> splitRepository.findByBillId(sourceBillId)
+                            .collectMap(BillSplit::userId, s -> s.percentage() != null ? s.percentage() : BigDecimal.ZERO)
+                            .flatMapMany(pctMap -> Flux.fromIterable(members)
+                                    .map(m -> {
+                                        BigDecimal pct = pctMap.getOrDefault(m.userId(), BigDecimal.ZERO);
+                                        BigDecimal amount = bill.totalAmount().multiply(pct)
+                                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                                        return new BillSplit(null, bill.id(), m.userId(), amount, null, null, null, pct);
+                                    }));
                     case "INCOME_RATIO" -> computeIncomeRatio(bill, members);
                     default -> Flux.error(new IllegalArgumentException("Cannot recompute splits for mode: " + bill.splitMode()));
                 });

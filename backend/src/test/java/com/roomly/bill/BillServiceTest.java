@@ -18,6 +18,7 @@ import reactor.test.StepVerifier;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -97,6 +98,56 @@ class BillServiceTest {
 
         StepVerifier.create(billService.createBill(householdId, user1, req))
                 .expectNextMatches(bill -> bill.id().equals(billId))
+                .verifyComplete();
+
+        var splits = (java.util.List<BillSplit>) splitsCaptor.getValue();
+        assertThat(splits).hasSize(2);
+        assertThat(splits).anyMatch(s -> s.userId().equals(user1)
+                && s.amountOwed().compareTo(new BigDecimal("700.00")) == 0
+                && s.percentage().compareTo(new BigDecimal("70")) == 0);
+        assertThat(splits).anyMatch(s -> s.userId().equals(user2)
+                && s.amountOwed().compareTo(new BigDecimal("300.00")) == 0
+                && s.percentage().compareTo(new BigDecimal("30")) == 0);
+    }
+
+    @Test
+    void recurringPercentageBillReplicatesWithStoredPercentages() throws Exception {
+        UUID householdId = UUID.randomUUID();
+        UUID user1 = UUID.randomUUID();
+        UUID user2 = UUID.randomUUID();
+
+        UUID originalBillId = UUID.randomUUID();
+        UUID newBillId = UUID.randomUUID();
+
+        var originalBill = new Bill(originalBillId, householdId, "Rent", null,
+                LocalDate.of(2026, 1, 1), "MONTHLY", new BigDecimal("1000.00"), "PERCENTAGE", user1, null);
+
+        var split1 = new BillSplit(UUID.randomUUID(), originalBillId, user1,
+                new BigDecimal("700.00"), OffsetDateTime.now(), user1, null, new BigDecimal("70"));
+        var split2 = new BillSplit(UUID.randomUUID(), originalBillId, user2,
+                new BigDecimal("300.00"), OffsetDateTime.now(), user1, null, new BigDecimal("30"));
+
+        var newBill = new Bill(newBillId, householdId, "Rent", null,
+                LocalDate.of(2026, 2, 1), "MONTHLY", new BigDecimal("1000.00"), "PERCENTAGE", user1, null);
+
+        var member1 = new HouseholdMember(UUID.randomUUID(), householdId, user1, "OWNER", null);
+        var member2 = new HouseholdMember(UUID.randomUUID(), householdId, user2, "MEMBER", null);
+
+        when(memberRepository.findByHouseholdId(householdId)).thenReturn(Flux.just(member1, member2));
+        when(splitRepository.findByBillId(originalBillId)).thenReturn(Flux.just(split1, split2));
+        when(billRepository.save(any())).thenReturn(Mono.just(newBill));
+
+        ArgumentCaptor<Iterable<BillSplit>> splitsCaptor = ArgumentCaptor.forClass(Iterable.class);
+        when(splitRepository.saveAll(splitsCaptor.capture())).thenAnswer(inv -> Flux.fromIterable(inv.getArgument(0)));
+
+        var method = BillService.class.getDeclaredMethod("replicateBill", Bill.class);
+        method.setAccessible(true);
+
+        @SuppressWarnings("unchecked")
+        var result = (reactor.core.publisher.Mono<Bill>) method.invoke(billService, originalBill);
+
+        StepVerifier.create(result)
+                .expectNextMatches(b -> b.id().equals(newBillId))
                 .verifyComplete();
 
         var splits = (java.util.List<BillSplit>) splitsCaptor.getValue();
