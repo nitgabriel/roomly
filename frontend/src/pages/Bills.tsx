@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getBills, createBill } from '../api/bills'
+import { getMembers } from '../api/households'
 import BillCard from '../components/BillCard'
 import { BillCardSkeleton } from '../components/Skeleton'
 import SplitModeSelector from '../components/SplitModeSelector'
+import PercentageEditor from '../components/PercentageEditor'
 import Layout from '../components/Layout'
 import { useAppToast } from '../App'
 
@@ -12,6 +14,7 @@ export default function Bills() {
   const queryClient = useQueryClient()
   const { toast } = useAppToast()
   const [showForm, setShowForm] = useState(false)
+  const [percentages, setPercentages] = useState<Record<string, number>>({})
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -27,16 +30,29 @@ export default function Bills() {
     enabled: !!householdId,
   })
 
+  const { data: members = [] } = useQuery({
+    queryKey: ['members', householdId],
+    queryFn: () => getMembers(householdId),
+    enabled: !!householdId,
+  })
+
+  const percentageTotal = members.reduce((sum, m) => sum + (percentages[m.id] ?? 0), 0)
+  const percentagesValid = form.splitMode !== 'PERCENTAGE' || Math.abs(percentageTotal - 100) < 0.01
+
   const mutation = useMutation({
     mutationFn: () => createBill(householdId, {
       ...form,
       totalAmount: parseFloat(form.totalAmount),
       description: form.description || undefined,
+      percentages: form.splitMode === 'PERCENTAGE'
+        ? Object.fromEntries(Object.entries(percentages).map(([k, v]) => [k, v]))
+        : undefined,
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bills', householdId] })
       setShowForm(false)
       setForm({ title: '', description: '', dueDate: '', recurrence: 'ONCE', totalAmount: '', splitMode: 'EQUAL' })
+      setPercentages({})
       toast('Bill created successfully', 'success')
     },
     onError: () => toast('Failed to create bill', 'error'),
@@ -112,7 +128,18 @@ export default function Bills() {
               <SplitModeSelector value={form.splitMode} onChange={v => setForm(f => ({ ...f, splitMode: v }))} />
             </div>
 
-            <button type="submit" disabled={mutation.isPending}
+            {form.splitMode === 'PERCENTAGE' && members.length > 0 && (
+              <div>
+                <label className="label-style mb-3">Assign percentages</label>
+                <PercentageEditor
+                  members={members}
+                  value={percentages}
+                  onChange={setPercentages}
+                />
+              </div>
+            )}
+
+            <button type="submit" disabled={mutation.isPending || !percentagesValid}
               className="w-full btn-gold py-3">
               {mutation.isPending ? 'Creating…' : 'Create bill'}
             </button>
