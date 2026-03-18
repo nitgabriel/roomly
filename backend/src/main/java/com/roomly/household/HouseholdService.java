@@ -2,7 +2,10 @@ package com.roomly.household;
 
 import com.roomly.household.dto.CreateHouseholdRequest;
 import com.roomly.household.dto.HouseholdResponse;
+import com.roomly.household.dto.MemberResponse;
+import com.roomly.user.UserRepository;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;
@@ -12,10 +15,12 @@ public class HouseholdService {
 
     private final HouseholdRepository householdRepository;
     private final HouseholdMemberRepository memberRepository;
+    private final UserRepository userRepository;
 
-    public HouseholdService(HouseholdRepository householdRepository, HouseholdMemberRepository memberRepository) {
+    public HouseholdService(HouseholdRepository householdRepository, HouseholdMemberRepository memberRepository, UserRepository userRepository) {
         this.householdRepository = householdRepository;
         this.memberRepository = memberRepository;
+        this.userRepository = userRepository;
     }
 
     public Mono<HouseholdResponse> create(CreateHouseholdRequest req, UUID ownerId) {
@@ -58,6 +63,14 @@ public class HouseholdService {
                             })
                             .map(h -> new HouseholdResponse(h.id(), h.name(), h.inviteCode()));
                 });
+    }
+
+    public Flux<MemberResponse> getMembers(UUID householdId, UUID requesterId) {
+        return memberRepository.findByHouseholdIdAndUserId(householdId, requesterId)
+                .switchIfEmpty(Mono.error(new org.springframework.security.access.AccessDeniedException("Not a member")))
+                .flatMapMany(m -> memberRepository.findByHouseholdId(householdId))
+                .flatMap(m -> userRepository.findById(m.userId())
+                        .map(u -> new MemberResponse(u.id(), u.name(), m.role())));
     }
 
     public Mono<HouseholdResponse> join(String inviteCode, UUID userId) {
