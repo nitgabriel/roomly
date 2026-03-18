@@ -16,7 +16,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class BillService {
@@ -103,17 +105,28 @@ public class BillService {
                     Mono<Bill> saveBill = billRepository.save(updated);
 
                     if (req.totalAmount() != null && req.totalAmount().compareTo(existing.totalAmount()) != 0) {
-                        // Amount changed — recalculate splits
+                        // Amount changed — recalculate splits.
+                        // Collect the existing splits in full first so their IDs and stored
+                        // percentages are available in memory before any delete takes place.
                         saveBill = saveBill.flatMap(saved ->
                                 splitRepository.findByBillId(saved.id())
-                                        .map(BillSplit::id)
                                         .collectList()
-                                        .flatMap(ids -> splitRepository.deleteAllById(ids))
-                                        .then(Mono.just(saved))
-                                        .flatMap(saved2 -> computeSplitsFromBill(saved2)
-                                                .collectList()
-                                                .flatMapMany(splits -> splitRepository.saveAll(splits))
-                                                .then(Mono.just(saved2)))
+                                        .flatMap(existingSplits -> {
+                                            List<UUID> ids = existingSplits.stream()
+                                                    .map(BillSplit::id)
+                                                    .toList();
+                                            Map<UUID, BigDecimal> pctMap = existingSplits.stream()
+                                                    .collect(Collectors.toMap(
+                                                            BillSplit::userId,
+                                                            s -> s.percentage() != null ? s.percentage() : BigDecimal.ZERO));
+                                            return computeSplitsFromBill(saved, pctMap)
+                                                    .collectList()
+                                                    .flatMap(newSplits ->
+                                                            splitRepository.deleteAllById(ids)
+                                                                    .thenMany(splitRepository.saveAll(newSplits))
+                                                                    .then(Mono.just(saved))
+                                                    );
+                                        })
                         );
                     }
 
@@ -201,6 +214,29 @@ public class BillService {
     // Compute splits using only the bill's own fields (used for create + update + replicate)
     private Flux<BillSplit> computeSplitsFromBill(Bill bill) {
         return computeSplitsFromBill(bill, bill.id());
+    }
+
+    // Compute splits using a pre-built percentage map (avoids a second DB read when the
+    // existing splits have already been fetched and are available in memory).
+    private Flux<BillSplit> computeSplitsFromBill(Bill bill, Map<UUID, BigDecimal> pctMap) {
+        return memberRepository.findByHouseholdId(bill.householdId())
+                .collectList()
+                .flatMapMany(members -> switch (bill.splitMode()) {
+                    case "EQUAL" -> {
+                        BigDecimal each = bill.totalAmount().divide(BigDecimal.valueOf(members.size()), 2, RoundingMode.HALF_UP);
+                        yield Flux.fromIterable(members)
+                                .map(m -> new BillSplit(null, bill.id(), m.userId(), each, null, null, null, null));
+                    }
+                    case "PERCENTAGE" -> Flux.fromIterable(members)
+                            .map(m -> {
+                                BigDecimal pct = pctMap.getOrDefault(m.userId(), BigDecimal.ZERO);
+                                BigDecimal amount = bill.totalAmount().multiply(pct)
+                                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                                return new BillSplit(null, bill.id(), m.userId(), amount, null, null, null, pct);
+                            });
+                    case "INCOME_RATIO" -> computeIncomeRatio(bill, members);
+                    default -> Flux.error(new IllegalArgumentException("Cannot recompute splits for mode: " + bill.splitMode()));
+                });
     }
 
     private Flux<BillSplit> computeSplitsFromBill(Bill bill, UUID sourceBillId) {
