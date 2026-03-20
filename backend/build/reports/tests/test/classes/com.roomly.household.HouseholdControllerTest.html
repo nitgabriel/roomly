@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<meta http-equiv="x-ua-compatible" content="IE=edge"/>
+<title>Test results - HouseholdControllerTest</title>
+<link href="../css/base-style.css" rel="stylesheet" type="text/css"/>
+<link href="../css/style.css" rel="stylesheet" type="text/css"/>
+<script src="../js/report.js" type="text/javascript"></script>
+</head>
+<body>
+<div id="content">
+<h1>HouseholdControllerTest</h1>
+<div class="breadcrumbs">
+<a href="../index.html">all</a> &gt; 
+<a href="../packages/com.roomly.household.html">com.roomly.household</a> &gt; HouseholdControllerTest</div>
+<div id="summary">
+<table>
+<tr>
+<td>
+<div class="summaryGroup">
+<table>
+<tr>
+<td>
+<div class="infoBox" id="tests">
+<div class="counter">1</div>
+<p>tests</p>
+</div>
+</td>
+<td>
+<div class="infoBox" id="failures">
+<div class="counter">0</div>
+<p>failures</p>
+</div>
+</td>
+<td>
+<div class="infoBox" id="ignored">
+<div class="counter">0</div>
+<p>ignored</p>
+</div>
+</td>
+<td>
+<div class="infoBox" id="duration">
+<div class="counter">0.432s</div>
+<p>duration</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+<td>
+<div class="infoBox success" id="successRate">
+<div class="percent">100%</div>
+<p>successful</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div id="tabs">
+<ul class="tabLinks">
+<li>
+<a href="#tab0">Tests</a>
+</li>
+<li>
+<a href="#tab1">Standard output</a>
+</li>
+</ul>
+<div id="tab0" class="tab">
+<h2>Tests</h2>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Duration</th>
+<th>Result</th>
+</tr>
+</thead>
+<tr>
+<td class="success">createsHouseholdAndReturnsInviteCode()</td>
+<td class="success">0.432s</td>
+<td class="success">passed</td>
+</tr>
+</table>
+</div>
+<div id="tab1" class="tab">
+<h2>Standard output</h2>
+<span class="code">
+<pre>2026-03-18T14:31:32.105-03:00  INFO 171500 --- [    Test worker] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.roomly.household.HouseholdControllerTest]: HouseholdControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-03-18T14:31:32.155-03:00  INFO 171500 --- [    Test worker] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.roomly.RoomlyApplication for test class com.roomly.household.HouseholdControllerTest
+2026-03-18T14:31:32.164-03:00  INFO 171500 --- [    Test worker] tc.postgres:16                           : Creating container for image: postgres:16
+2026-03-18T14:31:32.290-03:00  INFO 171500 --- [    Test worker] tc.postgres:16                           : Container postgres:16 is starting: 8369dc3aaf126569b99275ee88e7b76f48b6b95dd669457d745f2e3782418b16
+2026-03-18T14:31:34.183-03:00  INFO 171500 --- [    Test worker] tc.postgres:16                           : Container postgres:16 started in PT2.019861S
+2026-03-18T14:31:34.184-03:00  INFO 171500 --- [    Test worker] tc.postgres:16                           : Container is started (JDBC URL: jdbc:postgresql://localhost:38248/roomly_test?loggerLevel=OFF)
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::                (v3.2.3)
+
+2026-03-18T14:31:34.266-03:00  INFO 171500 --- [    Test worker] c.r.household.HouseholdControllerTest    : Starting HouseholdControllerTest using Java 21.0.1 with PID 171500 (started by Gabriel in C:\Users\Gabriel\projects\dev\backend)
+2026-03-18T14:31:34.266-03:00  INFO 171500 --- [    Test worker] c.r.household.HouseholdControllerTest    : No active profile set, falling back to 1 default profile: &quot;default&quot;
+2026-03-18T14:31:34.718-03:00  INFO 171500 --- [    Test worker] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data R2DBC repositories in DEFAULT mode.
+2026-03-18T14:31:34.742-03:00  INFO 171500 --- [    Test worker] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 23 ms. Found 6 R2DBC repository interfaces.
+2026-03-18T14:31:34.984-03:00  INFO 171500 --- [    Test worker] ctiveUserDetailsServiceAutoConfiguration : 
+
+Using generated security password: 4f85777d-1805-4482-8d92-63687364eb7b
+
+2026-03-18T14:31:35.177-03:00  INFO 171500 --- [    Test worker] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:38248/roomly_test (PostgreSQL 16.4)
+2026-03-18T14:31:35.206-03:00  INFO 171500 --- [    Test worker] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table &quot;public&quot;.&quot;flyway_schema_history&quot; does not exist yet
+2026-03-18T14:31:35.208-03:00  INFO 171500 --- [    Test worker] o.f.core.internal.command.DbValidate     : Successfully validated 8 migrations (execution time 00:00.018s)
+2026-03-18T14:31:35.224-03:00  INFO 171500 --- [    Test worker] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table &quot;public&quot;.&quot;flyway_schema_history&quot; ...
+2026-03-18T14:31:35.266-03:00  INFO 171500 --- [    Test worker] o.f.core.internal.command.DbMigrate      : Current version of schema &quot;public&quot;: &lt;&lt; Empty Schema &gt;&gt;
+2026-03-18T14:31:35.274-03:00  INFO 171500 --- [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;public&quot; to version &quot;1 - create users&quot;
+2026-03-18T14:31:35.302-03:00  INFO 171500 --- [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;public&quot; to version &quot;2 - create households&quot;
+2026-03-18T14:31:35.334-03:00  INFO 171500 --- [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;public&quot; to version &quot;3 - create bills&quot;
+2026-03-18T14:31:35.357-03:00  INFO 171500 --- [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;public&quot; to version &quot;4 - create bill splits and notes&quot;
+2026-03-18T14:31:35.389-03:00  INFO 171500 --- [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;public&quot; to version &quot;5 - add indexes and constraints&quot;
+2026-03-18T14:31:35.417-03:00  INFO 171500 --- [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;public&quot; to version &quot;6 - add household member id&quot;
+2026-03-18T14:31:35.440-03:00  INFO 171500 --- [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;public&quot; to version &quot;7 - household members unique constraint&quot;
+2026-03-18T14:31:35.457-03:00  INFO 171500 --- [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;public&quot; to version &quot;8 - add percentage to bill splits&quot;
+2026-03-18T14:31:35.471-03:00  INFO 171500 --- [    Test worker] o.f.core.internal.command.DbMigrate      : Successfully applied 8 migrations to schema &quot;public&quot;, now at version v8 (execution time 00:00.074s)
+2026-03-18T14:31:35.521-03:00  INFO 171500 --- [    Test worker] o.s.b.web.embedded.netty.NettyWebServer  : Netty started on port 38252
+2026-03-18T14:31:35.528-03:00  INFO 171500 --- [    Test worker] c.r.household.HouseholdControllerTest    : Started HouseholdControllerTest in 1.339 seconds (process running for 17.103)
+</pre>
+</span>
+</div>
+</div>
+<div id="footer">
+<p>
+<div>
+<label class="hidden" id="label-for-line-wrapping-toggle" for="line-wrapping-toggle">Wrap lines
+<input id="line-wrapping-toggle" type="checkbox" autocomplete="off"/>
+</label>
+</div>Generated by 
+<a href="http://www.gradle.org">Gradle 8.6</a> at 18 de mar. de 2026 14:31:42</p>
+</div>
+</div>
+</body>
+</html>
